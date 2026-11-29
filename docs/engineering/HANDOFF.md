@@ -54,3 +54,5 @@ A6 Q registry now supplies bounded, double-read member snapshots with raw key/fi
 A6 Windows source holds a creation-time-validated process handle and passes the native smoke. Before enabling live reads, identify the exact client build for the C1 offsets. Continue with per-type C1/C2 replay.
 
 A6 named C1/C2 entity replay passes via `tools/extract_c2_entity_replay.py` and `state.exe --entity-replay`. Next qualify the installed client executable and compare a read-only scene capture against the visible game. See `docs/validation/STAGE_A6_REVIEW.md`.
+
+A6 runtime signature probe built and passed offline regressions. `state.exe --qualify-client <pid>` returned access denied before any live reads. Follow the live blocker in `BLOCKERS.md`, and continue development against validated archives and owned fixtures.

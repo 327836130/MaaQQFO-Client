@@ -1,5 +1,8 @@
 #include "GameStateReader.hpp"
 #include "WindowsMemorySource.hpp"
+#include "C1RuntimeLayout.hpp"
+#include <tlhelp32.h>
+#include <cerrno>
 #include <cassert>
 #include <cstring>
 #include <fstream>
@@ -256,9 +259,85 @@ static void windows_source() {
     std::cout << "OFFLINE_PASS: Windows exact memory reads, session mismatch, unreadable range and owned process exit\n";
 }
 
+static void layout_smoke() {
+    CapturedMemory memory;
+    constexpr C1Module module{0x500000, c1_image_size};
+    memory.put(module.base + c1_lookup_rva, c1_lookup);
+    memory.put(module.base + c1_call_rva, c1_call);
+    assert(qualify_c1_layout(memory, memory.active, module) == LayoutStatus::Matched);
+    memory.put(module.base + c1_call_rva, std::uint8_t{0});
+    assert(qualify_c1_layout(memory, memory.active, module) == LayoutStatus::Mismatch);
+    memory.bytes.erase(module.base + c1_lookup_rva);
+    assert(qualify_c1_layout(memory, memory.active, module) == LayoutStatus::Unreadable);
+    auto expired = memory.active;
+    ++expired.generation;
+    assert(qualify_c1_layout(memory, expired, module) == LayoutStatus::SessionUnavailable);
+    std::cout << "OFFLINE_PASS: archived runtime signatures distinguish mismatch, unreadable and stale session\n";
+}
+
+static int qualify_client(DWORD pid) {
+    const auto metadata = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!metadata) {
+        std::cerr << "SESSION_UNAVAILABLE metadata_error=" << GetLastError() << '\n';
+        return 3;
+    }
+    wchar_t path[32768]{};
+    DWORD length = static_cast<DWORD>(std::size(path));
+    FILETIME created{}, exited{}, kernel{}, user{};
+    const bool identified = QueryFullProcessImageNameW(metadata, 0, path, &length) &&
+        GetProcessTimes(metadata, &created, &exited, &kernel, &user);
+    const auto metadata_error = identified ? ERROR_SUCCESS : GetLastError();
+    CloseHandle(metadata);
+    const auto filename = wcsrchr(path, L'\\');
+    if (!identified || !filename || _wcsicmp(filename + 1, L"qqfo.exe") != 0) {
+        std::cerr << "SESSION_UNAVAILABLE metadata_error=" << metadata_error << '\n';
+        return 3;
+    }
+    const Session session{pid, WindowsMemorySource::creation_value(created), 1};
+    WindowsMemorySource source(session);
+    if (!source.current(session)) {
+        std::cerr << "SESSION_UNAVAILABLE read_open_error=" << source.open_error() << '\n';
+        return 3;
+    }
+
+    const HANDLE modules = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE32, pid);
+    if (modules == INVALID_HANDLE_VALUE) {
+        std::cerr << "UNREADABLE module_error=" << GetLastError() << '\n';
+        return 4;
+    }
+    MODULEENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    bool found = Module32FirstW(modules, &entry) != FALSE;
+    while (found && _wcsicmp(entry.szExePath, path) != 0)
+        found = Module32NextW(modules, &entry) != FALSE;
+    CloseHandle(modules);
+    const auto base = reinterpret_cast<std::uintptr_t>(entry.modBaseAddr);
+    if (!found || base > (std::numeric_limits<std::uint32_t>::max)()) {
+        std::cerr << "UNREADABLE module_identity\n";
+        return 4;
+    }
+    const auto status = qualify_c1_layout(source, session, {static_cast<std::uint32_t>(base), entry.modBaseSize});
+    switch (status) {
+    case LayoutStatus::Matched: std::cout << "C1_RUNTIME_LAYOUT_MATCHED\n"; return 0;
+    case LayoutStatus::SessionUnavailable: std::cerr << "SESSION_UNAVAILABLE\n"; return 3;
+    case LayoutStatus::Unreadable: std::cerr << "UNREADABLE runtime signatures\n"; return 4;
+    case LayoutStatus::Mismatch: std::cerr << "MISMATCH runtime signatures or image size\n"; return 5;
+    }
+    return 5;
+}
+
 int wmain(int argc, wchar_t** argv) {
+    if (argc == 3 && std::wstring(argv[1]) == L"--qualify-client") {
+        wchar_t* end = nullptr;
+        errno = 0;
+        const auto pid = wcstoul(argv[2], &end, 10);
+        if (errno || *end || !pid || argv[2][0] < L'0' || argv[2][0] > L'9')
+            return 2;
+        return qualify_client(pid);
+    }
     synthetic();
     windows_source();
+    layout_smoke();
     if (argc == 2)
         replay(argv[1]);
     if (argc == 3 && std::wstring(argv[1]) == L"--entity-replay") {

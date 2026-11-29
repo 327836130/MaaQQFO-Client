@@ -75,3 +75,5 @@ A6 Q registry sampler passed a three-member C1 byte replay. The synthetic test r
 A6 Windows read-only source passed exact reads from test-owned memory and rejected wrong process creation time, unreadable data and exited process sessions.
 
 A6 recognized three evidenced C1/C2 entities from hash-verified archive bytes and retained candidate positions. The registry rejects changed identity across its two passes.
+
+A6 added a runtime C1 qualification probe. Synthetic checks passed. A responding QQ幻想 process matched the historical disk-image fingerprint, and Windows rejected the read-only process open with error 5.

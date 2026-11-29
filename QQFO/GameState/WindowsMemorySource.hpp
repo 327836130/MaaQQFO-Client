@@ -9,13 +9,23 @@ namespace qqfo::state {
 class WindowsMemorySource final : public MemorySource {
 public:
     explicit WindowsMemorySource(Session session) noexcept : session_(session) {
-        if (!session.pid || !session.process_creation)
+        if (!session.pid || !session.process_creation) {
+            open_error_ = ERROR_INVALID_PARAMETER;
             return;
+        }
         process_ = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ | SYNCHRONIZE,
                                FALSE, session.pid);
+        if (!process_) {
+            open_error_ = GetLastError();
+            return;
+        }
         FILETIME created{}, exited{}, kernel{}, user{};
-        if (process_ && (!GetProcessTimes(process_, &created, &exited, &kernel, &user) ||
-                         creation_value(created) != session.process_creation)) {
+        if (!GetProcessTimes(process_, &created, &exited, &kernel, &user)) {
+            open_error_ = GetLastError();
+        } else if (creation_value(created) != session.process_creation) {
+            open_error_ = ERROR_INVALID_PARAMETER;
+        }
+        if (open_error_ != ERROR_SUCCESS) {
             CloseHandle(process_);
             process_ = nullptr;
         }
@@ -31,6 +41,8 @@ public:
     static std::uint64_t creation_value(FILETIME created) noexcept {
         return (static_cast<std::uint64_t>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
     }
+
+    DWORD open_error() const noexcept { return open_error_; }
 
     bool current(Session session) const noexcept override {
         return process_ && session_ == session && WaitForSingleObject(process_, 0) == WAIT_TIMEOUT;
@@ -49,6 +61,7 @@ public:
 private:
     Session session_;
     HANDLE process_ = nullptr;
+    DWORD open_error_ = ERROR_SUCCESS;
 };
 
 } // namespace qqfo::state

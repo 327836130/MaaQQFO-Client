@@ -61,3 +61,5 @@ A6 [Q registry](STAGE_A6_REVIEW.md) passed three-member C1 replay and synthetic 
 A6 [Windows memory source](STAGE_A6_REVIEW.md) passed owned-process identity, inaccessible range, exact-length read and exit checks.
 
 A6 [named entity replay](STAGE_A6_REVIEW.md) decoded the archived NPC, monster and item signatures and candidate coordinates.
+
+A6 [runtime qualification](STAGE_A6_REVIEW.md) passed the synthetic signature/status tests. Live file fingerprint matched the earlier audit and Windows denied the runtime read handle.
