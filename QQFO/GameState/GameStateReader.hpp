@@ -1,5 +1,6 @@
 #pragma once
 
+#include "KnownEntities.hpp"
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -29,7 +30,6 @@ public:
     virtual bool read(Session session, std::uint32_t address, void* buffer, std::size_t size) noexcept = 0;
 };
 
-struct WorldPosition { std::int32_t x, y; };
 struct C1Module { std::uint32_t base, size; };
 enum class ReadStatus { Ready, SessionUnavailable, ReadFailed, RoleLayoutMismatch, SceneChanged, RegistryChanged };
 
@@ -48,6 +48,7 @@ struct RegistryMember {
     std::uint32_t query_key;
     std::uint32_t query_filter;
     bool local_role;
+    std::optional<EntityObservation> entity;
 
     bool queryable() const noexcept { return query_key != 0 && query_filter != 2; }
 };
@@ -133,11 +134,12 @@ public:
         result.status = ReadStatus::Ready;
         result.map_resource = initial_scene->resource;
         for (std::size_t index = 0; index < initial->slots.size(); ++index) {
-            if (const auto& slot = initial->slots[index]) {
+            if (const auto& slot = confirm->slots[index]) {
                 const auto vtable = slot->vtable;
                 const auto rva = vtable >= module_.base && vtable - module_.base < module_.size
                     ? std::optional<std::uint32_t>(vtable - module_.base) : std::nullopt;
-                result.members.push_back({index, rva, slot->query_key, slot->query_filter, slot->address == initial_scene->role});
+                result.members.push_back({index, rva, slot->query_key, slot->query_filter,
+                                          slot->address == initial_scene->role, slot->entity});
             }
         }
         return result;
@@ -151,9 +153,11 @@ private:
 
     struct RawMember {
         std::uint32_t address, vtable, query_key, query_filter;
+        std::optional<EntityObservation> entity;
         bool operator==(const RawMember& other) const noexcept {
             return address == other.address && vtable == other.vtable && query_key == other.query_key &&
-                query_filter == other.query_filter;
+                query_filter == other.query_filter && entity.has_value() == other.entity.has_value() &&
+                (!entity || entity->kind == other.entity->kind);
         }
     };
 
@@ -191,7 +195,14 @@ private:
             const auto filter = read_at<std::uint32_t>(member, 0x241c);
             if (!vtable || !key || !filter)
                 return std::nullopt;
-            result.slots.emplace_back(RawMember{member, *vtable, *key, *filter});
+            std::optional<EntityObservation> entity;
+            if (*key && *filter != 2 && *vtable >= module_.base && *vtable - module_.base < module_.size) {
+                entity = observe_known_entity(*vtable - module_.base,
+                    [&](std::uint32_t offset, void* buffer, std::size_t size) {
+                        return read_bytes(member, offset, buffer, size);
+                    });
+            }
+            result.slots.emplace_back(RawMember{member, *vtable, *key, *filter, entity});
         }
         return result;
     }
@@ -209,13 +220,17 @@ private:
 
     template <typename T>
     std::optional<T> read_at(std::uint32_t base, std::uint32_t offset = 0) noexcept {
-        if (base < 0x10000 || static_cast<std::uint64_t>(base) + offset + sizeof(T) >
-            static_cast<std::uint64_t>((std::numeric_limits<std::uint32_t>::max)()) + 1)
-            return std::nullopt;
         T value{};
-        if (!source_.read(session_, base + offset, &value, sizeof(value)))
+        if (!read_bytes(base, offset, &value, sizeof(value)))
             return std::nullopt;
         return value;
+    }
+
+    bool read_bytes(std::uint32_t base, std::uint32_t offset, void* buffer, std::size_t size) noexcept {
+        constexpr auto limit = std::uint64_t{1} << 32;
+        const auto address = static_cast<std::uint64_t>(base) + offset;
+        return base >= 0x10000 && address < limit && size <= limit - address &&
+            source_.read(session_, static_cast<std::uint32_t>(address), buffer, size);
     }
 
     std::optional<Scene> scene() noexcept {

@@ -73,3 +73,5 @@ A6 C++ scene reader passed archived C1 replay (8087, 1572; map resource 37) and 
 A6 Q registry sampler passed a three-member C1 byte replay. The synthetic test rejected a member change during sampling and separated query keys by session.
 
 A6 Windows read-only source passed exact reads from test-owned memory and rejected wrong process creation time, unreadable data and exited process sessions.
+
+A6 recognized three evidenced C1/C2 entities from hash-verified archive bytes and retained candidate positions. The registry rejects changed identity across its two passes.

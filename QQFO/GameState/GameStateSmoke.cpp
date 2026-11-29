@@ -75,6 +75,7 @@ static void synthetic() {
     first.put(role + 0x2274, std::uint32_t{42});
     first.put(role + 0x241c, std::uint32_t{1});
     first.put(member, module.base + 0x1c3c58);
+    first.put(member + 0x2284, "\xc8\xdd\xb4\xf3\xc5\xd6\xd7\xd3");
     first.put(member + 0x2274, std::uint32_t{70});
     first.put(member + 0x241c, std::uint32_t{2});
     CapturedMemory second = first;
@@ -92,9 +93,17 @@ static void synthetic() {
     assert(members.status == ReadStatus::Ready && members.session == first.active && members.members.size() == 2);
     assert(members.members[0].local_role && members.members[0].queryable());
     assert(!members.members[1].local_role && !members.members[1].queryable() && members.members[1].query_key == 70);
+    assert(!members.members[1].entity);
     const auto other_members = other.sample_registry();
     assert(other_members.status == ReadStatus::Ready && other_members.session == second.active);
     assert(other_members.members[1].query_key == 71);
+    first.put(member + 0x241c, std::uint32_t{1});
+    first.put(member + 0x23ec, WorldPosition{7813, 1547});
+    const auto named = reader.sample_registry();
+    assert(named.members[1].entity->kind == KnownEntity::RongDaPangZi &&
+           named.members[1].entity->position_candidate->x == 7813);
+    first.put(member + 0x2284, 'X');
+    assert(!reader.sample_registry().members[1].entity);
     first.remove_member_after = member + 0x241c;
     first.registry_end_field = registry + 12;
     const auto changed = reader.sample_registry();
@@ -121,6 +130,41 @@ static void synthetic() {
     assert(expired.status == ReadStatus::SessionUnavailable && !expired.map_resource);
     assert(reader.sample_registry().status == ReadStatus::SessionUnavailable);
     std::cout << "OFFLINE_PASS: C1 coordinates, cache, Q membership changes, bounds and session isolation\n";
+}
+
+static void replay_entities(const wchar_t* path) {
+    std::ifstream input(path);
+    assert(input);
+    const std::array<KnownEntity, 3> expected{KnownEntity::RongDaPangZi, KnownEntity::PinkRabbit, KnownEntity::RabbitFur};
+    for (const auto kind : expected) {
+        CapturedMemory capture;
+        std::uint32_t rva = 0, count = 0;
+        WorldPosition point{};
+        assert(input >> rva >> point.x >> point.y >> count);
+        for (std::uint32_t block = 0; block < count; ++block) {
+            std::uint32_t offset = 0;
+            std::string bytes;
+            assert(input >> offset >> bytes);
+            assert(bytes.size() % 2 == 0);
+            for (std::size_t i = 0; i < bytes.size(); i += 2)
+                capture.bytes[offset + static_cast<std::uint32_t>(i / 2)] =
+                    static_cast<unsigned char>(std::stoul(bytes.substr(i, 2), nullptr, 16));
+        }
+        const auto read = [&](std::uint32_t offset, void* buffer, std::size_t size) {
+            return capture.read(capture.active, offset, buffer, size);
+        };
+        const auto result = observe_known_entity(rva, read);
+        assert(result && result->kind == kind && result->position_candidate);
+        assert(result->position_candidate->x == point.x && result->position_candidate->y == point.y);
+        capture.bytes.erase(0x23ec);
+        const auto incomplete = observe_known_entity(rva, read);
+        assert(incomplete && incomplete->kind == kind && !incomplete->position_candidate);
+        if (kind == KnownEntity::RabbitFur) {
+            capture.put(0x24dc, std::uint32_t{4102});
+            assert(!observe_known_entity(rva, read));
+        }
+    }
+    std::cout << "OFFLINE_PASS: recorded C1/C2 NPC, rabbit and dropped-item signatures and candidate coordinates\n";
 }
 
 static void replay(const wchar_t* path) {
@@ -217,5 +261,9 @@ int wmain(int argc, wchar_t** argv) {
     windows_source();
     if (argc == 2)
         replay(argv[1]);
+    if (argc == 3 && std::wstring(argv[1]) == L"--entity-replay") {
+        replay_entities(argv[2]);
+        return 0;
+    }
     return argc <= 2 ? 0 : 2;
 }

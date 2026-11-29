@@ -52,3 +52,5 @@ A3 Windows run 45643470432 passed and downloaded artifacts were verified. A6 sce
 A6 Q registry now supplies bounded, double-read member snapshots with raw key/filter data. Use `tools/verify_game_state.cmd` and the archive extractor. Next wire the qualified read-only Windows source and verify per-type fields against C1/C2.
 
 A6 Windows source holds a creation-time-validated process handle and passes the native smoke. Before enabling live reads, identify the exact client build for the C1 offsets. Continue with per-type C1/C2 replay.
+
+A6 named C1/C2 entity replay passes via `tools/extract_c2_entity_replay.py` and `state.exe --entity-replay`. Next qualify the installed client executable and compare a read-only scene capture against the visible game. See `docs/validation/STAGE_A6_REVIEW.md`.
