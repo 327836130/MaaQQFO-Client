@@ -77,3 +77,5 @@ A6 Windows read-only source passed exact reads from test-owned memory and reject
 A6 recognized three evidenced C1/C2 entities from hash-verified archive bytes and retained candidate positions. The registry rejects changed identity across its two passes.
 
 A6 added a runtime C1 qualification probe. Synthetic checks passed. A responding QQ幻想 process matched the historical disk-image fingerprint, and Windows rejected the read-only process open with error 5.
+
+A7 C++ Agent registered six recognition names and passed native MaaFramework 5.14.3 branch, miss and session-isolation checks with offline snapshots.

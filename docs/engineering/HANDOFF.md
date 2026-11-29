@@ -56,3 +56,5 @@ A6 Windows source holds a creation-time-validated process handle and passes the 
 A6 named C1/C2 entity replay passes via `tools/extract_c2_entity_replay.py` and `state.exe --entity-replay`. Next qualify the installed client executable and compare a read-only scene capture against the visible game. See `docs/validation/STAGE_A6_REVIEW.md`.
 
 A6 runtime signature probe built and passed offline regressions. `state.exe --qualify-client <pid>` returned access denied before any live reads. Follow the live blocker in `BLOCKERS.md`, and continue development against validated archives and owned fixtures.
+
+A7 Agent offline entry and three Pipeline branches pass via `tools/verify_recognition_agent.cmd` and `tools/verify_recognition_agent.py`. See `docs/validation/STAGE_A7_REVIEW.md` for parameters, details and requirements for the live source.

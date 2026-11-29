@@ -8,7 +8,7 @@
 | A4 | IN_PROGRESS | Window selection and shared screenshot test implemented. Verified role identity, remaining diagnostics and configuration acceptance remain. |
 | A5 | IN_PROGRESS | MPE v2.1.3 resource file access verified. Shared QQFO controller and recognition/debug compatibility remain. |
 | A6 | IN_PROGRESS | Offline layout and entity checks passed. Live C1 qualification is blocked by read access; wider coverage remains. |
-| A7 | NOT_STARTED | Single Agent recognition registry |
+| A7 | IN_PROGRESS | Six C++ Agent recognitions and native Pipeline branching passed offline. Live GameStateReader wiring and validation remain. |
 | A8 | NOT_STARTED | Navigation |
 | A9 | NOT_STARTED | NPC and pickup |
 | A10 | NOT_STARTED | Buff/combat/fishing |

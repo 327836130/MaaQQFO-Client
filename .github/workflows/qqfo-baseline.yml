@@ -49,6 +49,11 @@ jobs:
         run: dotnet test MFAAvalonia.Core.Tests/MFAAvalonia.Core.Tests.csproj -c Release --logger "trx;LogFileName=core.trx"
       - name: Check native game state snapshot isolation
         run: cmd /c tools\verify_game_state.cmd
+      - name: Check C++ Agent recognition and Pipeline branches
+        run: |
+          cmd /c tools\verify_recognition_agent.cmd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/verify_recognition_agent.py bin/AnyCPU/Release/runtimes/win-x64/native artifacts/a7-agent/agent.exe
       - name: Check pinned MPE Pipeline workspace access
         shell: pwsh
         run: |
