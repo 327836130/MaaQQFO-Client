@@ -1,4 +1,5 @@
 #include "GameStateReader.hpp"
+#include "WindowsMemorySource.hpp"
 #include <cassert>
 #include <cstring>
 #include <fstream>
@@ -151,8 +152,69 @@ static void replay(const wchar_t* path) {
               << ", three Q members and query keys\n";
 }
 
+static Session process_session(HANDLE process, DWORD pid) {
+    FILETIME created{}, exited{}, kernel{}, user{};
+    assert(GetProcessTimes(process, &created, &exited, &kernel, &user));
+    return {pid, WindowsMemorySource::creation_value(created), 1};
+}
+
+static void windows_source() {
+    const auto session = process_session(GetCurrentProcess(), GetCurrentProcessId());
+    WindowsMemorySource source(session);
+    assert(source.current(session));
+    auto different = session;
+    ++different.generation;
+    assert(!source.current(different));
+    different = session;
+    ++different.process_creation;
+    assert(!WindowsMemorySource(different).current(different));
+
+    SYSTEM_INFO info{};
+    GetSystemInfo(&info);
+    const auto page = info.dwPageSize;
+    std::uint32_t address = 0x20000000;
+    void* allocation = nullptr;
+    for (; !allocation && address < 0x30000000; address += info.dwAllocationGranularity) {
+        const auto expected = reinterpret_cast<void*>(static_cast<std::uintptr_t>(address));
+        allocation = VirtualAlloc(expected, page * 2u, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        if (allocation)
+            break;
+    }
+    assert(allocation);
+    const std::uint32_t marker = 0x1234abcd;
+    std::memcpy(allocation, &marker, sizeof(marker));
+    const auto inaccessible = static_cast<unsigned char*>(allocation) + page;
+    DWORD protection = 0;
+    assert(VirtualProtect(inaccessible, page, PAGE_NOACCESS, &protection));
+    std::uint32_t observed = 0;
+    assert(source.read(session, address, &observed, sizeof(observed)) && observed == marker);
+    assert(!source.read(session, address + page - 2, &observed, sizeof(observed)));
+    assert(!source.read(session, 0xfffffffeu, &observed, sizeof(observed)));
+    assert(VirtualFree(allocation, 0, MEM_RELEASE));
+
+    wchar_t executable[MAX_PATH]{};
+    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
+    assert(length && length < MAX_PATH);
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION child{};
+    assert(CreateProcessW(executable, nullptr, nullptr, nullptr, FALSE, CREATE_SUSPENDED | CREATE_NO_WINDOW,
+                          nullptr, nullptr, &startup, &child));
+    const auto child_session = process_session(child.hProcess, child.dwProcessId);
+    WindowsMemorySource child_source(child_session);
+    assert(child_source.current(child_session));
+    assert(TerminateProcess(child.hProcess, 0));
+    assert(WaitForSingleObject(child.hProcess, 3000) == WAIT_OBJECT_0);
+    CloseHandle(child.hThread);
+    CloseHandle(child.hProcess);
+    assert(!child_source.current(child_session));
+    assert(!child_source.read(child_session, address, &observed, sizeof(observed)));
+    std::cout << "OFFLINE_PASS: Windows exact memory reads, session mismatch, unreadable range and owned process exit\n";
+}
+
 int wmain(int argc, wchar_t** argv) {
     synthetic();
+    windows_source();
     if (argc == 2)
         replay(argv[1]);
     return argc <= 2 ? 0 : 2;

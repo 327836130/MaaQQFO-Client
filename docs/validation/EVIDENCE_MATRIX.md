@@ -57,3 +57,5 @@ A3 [archived P8.3 backend through the native host](a3-input-protocol.md#archived
 A6 [GameStateReader checkpoint](STAGE_A6_REVIEW.md) passed C1 recorded-byte player and map resource decoding and synthetic session/cache tests.
 
 A6 [Q registry](STAGE_A6_REVIEW.md) passed three-member C1 replay and synthetic stale membership, bounds and session isolation tests.
+
+A6 [Windows memory source](STAGE_A6_REVIEW.md) passed owned-process identity, inaccessible range, exact-length read and exit checks.

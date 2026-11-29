@@ -50,3 +50,5 @@ A3 owned-only concrete P8.3 bridge now passes through the native transport. Repr
 A3 Windows run 45643470432 passed and downloaded artifacts were verified. A6 scene decoder and snapshot cache compile and pass synthetic checks plus hash-verified C1 byte replay. Continue with the qualified read-only Windows source and per-type Q registry decoding. See `docs/validation/STAGE_A6_REVIEW.md`.
 
 A6 Q registry now supplies bounded, double-read member snapshots with raw key/filter data. Use `tools/verify_game_state.cmd` and the archive extractor. Next wire the qualified read-only Windows source and verify per-type fields against C1/C2.
+
+A6 Windows source holds a creation-time-validated process handle and passes the native smoke. Before enabling live reads, identify the exact client build for the C1 offsets. Continue with per-type C1/C2 replay.

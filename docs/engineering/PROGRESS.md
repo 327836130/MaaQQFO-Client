@@ -71,3 +71,5 @@ A3 integrated the archived P8.3 backend into the x86 owned-window host. The mana
 A6 C++ scene reader passed archived C1 replay (8087, 1572; map resource 37) and synthetic cache, identity and scene-change checks.
 
 A6 Q registry sampler passed a three-member C1 byte replay. The synthetic test rejected a member change during sampling and separated query keys by session.
+
+A6 Windows read-only source passed exact reads from test-owned memory and rejected wrong process creation time, unreadable data and exited process sessions.
