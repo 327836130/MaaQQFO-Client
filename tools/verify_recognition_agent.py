@@ -50,6 +50,7 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
                 if p81:
                     action_echo = False
                     controller_info = False
+                    unbound = set()
                     for line in host.stdout:
                         if line.strip() == 'QQFO_P81ProbeAction {"success":true,"status":"echo","data":97}':
                             action_echo = True
@@ -57,6 +58,8 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
                             result = json.loads(line.split(' ', 1)[1])
                             assert json.loads(result['data'])['type'] == 'custom', result
                             controller_info = True
+                        if line.startswith('QQFO_') and '"status":"unbound"' in line:
+                            unbound.add(line.split(' ', 1)[0])
                         if line.startswith(('QQFO_FindClients ', 'QQFO_FindCharacters ')):
                             # Retain statuses without putting user process or character identities into CI logs.
                             name, result = line.split(' ', 1)
@@ -66,6 +69,7 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
                                   else [character['status'] for character in detail])
                     assert action_echo, 'Action JSON echo missing'
                     assert controller_info, 'Remote Controller information missing'
+                    assert all(name in unbound for name in P82_RECOS), unbound
             except subprocess.TimeoutExpired:
                 host.kill()
                 host.wait()
@@ -170,10 +174,17 @@ def verify_first_dialog(agent):
     print('PASS: first dialog becomes visible when launched with MFA Agent hidden-window flags')
 
 
+P82_RECOS = {'QQFO_CheckMap', 'QQFO_CheckPosition', 'QQFO_CheckAttribute', 'QQFO_CheckMoving', 'QQFO_CheckActionState',
+             'QQFO_CheckTarget', 'QQFO_FindMonster', 'QQFO_FindNPC', 'QQFO_FindPlayer', 'QQFO_FindGroundItem',
+             'QQFO_CheckReachable', 'QQFO_CheckCommandState'}
+
+
 def p81_smoke(runtime, agent):
     verify_first_dialog(agent)
+    verify_character_lease(agent)
     resources = Path(__file__).resolve().parents[1] / 'QQFO/P81Resources/pipeline/p81.json'
     graph = json.loads(resources.read_text(encoding='utf-8'))
+    perception = [node for node, spec in graph.items() if spec.get('custom_recognition') in P82_RECOS]
     graph.update({
         'Start': {'next': ['Probe'], 'post_delay': 0},
         'Probe': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Probe',
@@ -183,7 +194,10 @@ def p81_smoke(runtime, agent):
         'Never': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Probe', 'custom_recognition_param': {}},
         'ControllerInfo': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Controller', 'pre_delay': 0, 'post_delay': 0},
         'Measure': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Timing', 'pre_delay': 0, 'post_delay': 0},
+        'UnboundFallback': {'pre_delay': 0, 'post_delay': 0},
     })
+    for node in perception:
+        graph[f'Exercise_{node}'] = {'pre_delay': 0, 'post_delay': 0, 'next': [node, 'UnboundFallback']}
     pipeline = Path('bundle/pipeline')
     pipeline.mkdir(parents=True)
     (pipeline / 'p81.json').write_text(json.dumps(graph), encoding='utf-8')
@@ -195,6 +209,8 @@ def p81_smoke(runtime, agent):
             run(b'Test_R01_FindClients', b'Test_R01_FindClients')
             run(b'Test_R02_FindCharacters', b'Test_R02_FindCharacters')
             run(b'Test_A03_UnbindCharacter', b'Test_A03_UnbindCharacter')
+            for node in perception:
+                run(f'Exercise_{node}'.encode(), b'UnboundFallback')
 
             def measure():
                 start = time.perf_counter_ns()
@@ -209,6 +225,32 @@ def p81_smoke(runtime, agent):
             print(f'PERF Maa_empty_Custom_task us cold={cold:.3f} n={len(values)} {percentiles} max={values[-1]:.3f}')
             stop(b'StopMe')
     print('OFFLINE_PASS: C# Agent IPC, JSON recognition and action, and Maa task stop')
+
+
+def verify_character_lease(agent):
+    with tempfile.TemporaryDirectory() as root, ExitStack() as stack:
+        def child(name):
+            process = subprocess.Popen([str(agent), '--lease-fixture', root, name], stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, text=True, encoding='utf-8')
+            def dispose():
+                if process.poll() is None:
+                    process.kill()
+                process.communicate(timeout=5)
+            stack.callback(dispose)
+            return process
+
+        a, b = child('configuration A'), child('configuration B')
+        first, second = a.stdout.readline().strip(), b.stdout.readline().strip()
+        assert (first, second) in (('ACQUIRED', 'OCCUPIED configuration A'), ('OCCUPIED configuration B', 'ACQUIRED')), (first, second)
+        winner = a if first == 'ACQUIRED' else b
+        winner.kill()
+        winner.wait(timeout=5)
+        replacement = child('configuration C')
+        assert replacement.stdout.readline().strip() == 'ACQUIRED', 'stale owner record prevented rebinding'
+        replacement.stdin.write('\n')
+        replacement.stdin.flush()
+        assert replacement.wait(timeout=5) == 0
+    print('PASS: cross-process role contention and crash recovery')
 
 
 def smoke(runtime, agent):

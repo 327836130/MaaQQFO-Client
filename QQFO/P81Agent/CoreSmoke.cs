@@ -28,6 +28,16 @@ internal static class CoreSmoke
         Require(session.Bind(b.Hwnd).Status == "controller_window_mismatch", "reject A with B controller");
         Require(session.Bind(a.Hwnd).Success && handles == 1, "bind A");
         Require(session.Check(a.Hwnd, true).Status == "ready", "ready A");
+        Require(session.Select(_ => null).Status == "cancelled" && session.Check(a.Hwnd, true).Success, "cancel preserves A");
+        Require(session.Select(_ => throw new InvalidOperationException("unexpected picker"), "A").Success &&
+            session.Bind(a.Hwnd).Status == "binding_reused", "unique exact match reuses A");
+        Require(session.Select(_ => throw new InvalidOperationException("unexpected picker"), "missing").Status == "keyword_no_match", "missing keyword");
+        Require(session.Select(_ => throw new InvalidOperationException("unexpected picker"), "B").Success &&
+            session.Bind(a.Hwnd).Status == "controller_window_mismatch" && session.Check(a.Hwnd, true).Success, "failed bind keeps A");
+        roles[1] = new(a, "map_loading");
+        Require(session.Check(a.Hwnd, true).Status == "map_loading" && handles == 1, "loading preserves lease");
+        roles[1] = Role(a, 1001) with { MapResource = 44, SceneGrid = 44 };
+        Require(session.Check(a.Hwnd, true).Success && handles == 1, "map changes preserve binding");
         Measure("fixture_r03", () => session.Check(a.Hwnd, false));
         Measure("fixture_r04", () => session.Check(a.Hwnd, true));
         Require(handles == 1, "reuse bound reader");
@@ -36,14 +46,25 @@ internal static class CoreSmoke
         roles[2] = roles[2] with { RawState = 9 };
         Require(session.Check(b.Hwnd, true).Status == "ready_state_unconfirmed", "unknown readiness");
         roles[2] = Role(b, 2003);
-        Require(session.Check(b.Hwnd, false).Status == "character_or_scene_changed" && handles == 0, "relogin invalidates B");
+        Require(session.Check(b.Hwnd, false).Status == "character_identity_changed" && handles == 0, "relogin invalidates B");
         Require(session.Select(choices => choices.Single(role => role.Client == b)).Success && session.Bind(b.Hwnd).Success, "rebind B");
         clients.Remove(b);
         Require(session.Check(b.Hwnd, false).Status == "binding_identity_changed" && handles == 0, "exit releases B");
         Require(session.Check(b.Hwnd, false).Status == "unbound", "old session invalid");
+        clients.Add(b);
+        roles[1] = Role(a, 1001) with { Name = "Alpha" };
+        roles[2] = Role(b, 2003) with { Name = "AlphaBeta" };
+        Require(session.Select(_ => throw new InvalidOperationException("unexpected picker"), "Alpha").Success &&
+            session.Bind(a.Hwnd).Success, "exact keyword wins over contains");
+        Require(session.Select(matches => matches.Count == 2 ? matches[1] : throw new InvalidOperationException("missing choices"), "Alph").Success &&
+            session.Bind(b.Hwnd).Success, "multiple matches require explicit selection");
         var value = 0;
         Measure("direct_function", () => value = Increment(value));
         Require(value == 116, "function benchmark");
+        Require(CharacterReader.Floor(-1, 40) == -1 && CharacterReader.Floor(80, 40) == 2, "signed display coordinates");
+        Require(CharacterReader.Search([0, 0, 0, 0], 2, 2, new(0, 0), new(1, 1)) == true, "open navigation");
+        Require(CharacterReader.Search([0, 0x20, 0x80, 0], 2, 2, new(0, 0), new(1, 1)) == false, "blocked corner");
+        ReaderSmoke.Run();
         Console.WriteLine("PASS synthetic multi-client sessions, controller guard, cancellation, reload, exit and resource lifetime");
     }
 

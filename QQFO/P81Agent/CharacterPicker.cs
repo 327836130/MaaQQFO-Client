@@ -46,17 +46,19 @@ internal static class CharacterPicker
                 {
                     var item = new ListViewItem([value.Name ?? "", value.RuntimeId?.ToString() ?? "",
                         value.Level?.ToString() ?? "", value.Map ?? "", value.Client.Pid.ToString(),
-                        $"0x{value.Client.Hwnd:X} {value.Client.Title}", value.Status]) { Tag = value };
+                        $"0x{value.Client.Hwnd:X} {value.Client.Title}", value.Occupied ? $"已绑定 · {value.BindingConfiguration ?? "读取中"}" :
+                        value.CurrentBinding ? $"当前绑定 · {value.BindingConfiguration}" : value.Status]) { Tag = value };
+                    if (value.Occupied) item.ForeColor = SystemColors.GrayText;
                     list.Items.Add(item);
                 }
                 select.Enabled = false;
             }
             refresh.Click += (_, _) => ShowCharacters(scan());
             list.SelectedIndexChanged += (_, _) => select.Enabled =
-                list.SelectedItems.Count == 1 && list.SelectedItems[0].Tag is Character { Status: "readable" };
+                list.SelectedItems.Count == 1 && list.SelectedItems[0].Tag is Character { Status: "readable", Occupied: false };
             select.Click += (_, _) =>
             {
-                if (list.SelectedItems.Count != 1 || list.SelectedItems[0].Tag is not Character { Status: "readable" } chosen)
+                if (list.SelectedItems.Count != 1 || list.SelectedItems[0].Tag is not Character { Status: "readable", Occupied: false } chosen)
                     return;
                 result = chosen;
                 window.DialogResult = DialogResult.OK;

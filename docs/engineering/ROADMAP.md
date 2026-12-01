@@ -1,5 +1,7 @@
 # Roadmap
 
+P8.2 `VERIFY_PENDING`。关键字绑定、跨配置占用及场景换代、第二批十二项感知已进入测试包，等待授权实机验收。保留 P8.1 单开基线 `d996e51`。
+
 2026-12-01 P8.1 `VERIFY_PENDING`。C# Agent 首批七项能力和八个 MAA 入口已接入。用户实测单开初始化、解绑和停止已有通过记录。剩余实机验收包括双开、错绑、重登与性能。其余 62 项等待首批验收。
 
 | Stage | Status | Next acceptance gate |

@@ -15,6 +15,10 @@ internal sealed record Character(ClientIdentity Client, string Status, string? N
 {
     internal uint RoleAddress { get; init; }
     internal uint SceneGrid { get; init; }
+    internal uint SceneFlags { get; init; }
+    public bool Occupied { get; init; }
+    public string? BindingConfiguration { get; init; }
+    public bool CurrentBinding { get; init; }
 }
 
 internal static class ClientDiscovery
@@ -102,7 +106,7 @@ internal interface ICharacterReader : IDisposable
     Character Sample(ClientIdentity identity);
 }
 
-internal sealed class CharacterReader : ICharacterReader
+internal sealed partial class CharacterReader : ICharacterReader
 {
     private static readonly byte[] LookupSignature = Convert.FromHexString("568b74240885f674268b41088b510c3bc2741c8b0839b174220000750983b91c24000002750583c004ebe48b00eb0233");
     private static readonly byte[] RoleSignature = Convert.FromHexString("e87459fcff8b8e70010000");
@@ -110,6 +114,13 @@ internal sealed class CharacterReader : ICharacterReader
     private readonly ReadOnlyMemory _memory;
     private readonly ulong _base;
     public string Module { get; }
+
+    internal CharacterReader(ReadOnlyMemory memory, ulong moduleBase)
+    {
+        _memory = memory;
+        _base = moduleBase;
+        Module = "owned_reader_fixture";
+    }
 
     internal CharacterReader(ClientIdentity target)
     {
@@ -134,7 +145,7 @@ internal sealed class CharacterReader : ICharacterReader
         var manager = U32(roots, 0) ^ U32(roots, 4);
         if (manager == 0)
             return new(identity, "scene_not_initialized");
-        var scene = _memory.Read(manager + 0x12cul, 0x88);
+        var scene = _memory.Read(manager + 0x12cul, 0xa8);
         var role = U32(scene, 0x44);
         var grid = U32(scene, 0);
         if (role == 0)
@@ -149,10 +160,10 @@ internal sealed class CharacterReader : ICharacterReader
         var roleData = _memory.Read(role + 0x2274ul, 0x53c);
         var id = U32(roleData, 0);
         var name = Decode(roleData.AsSpan(0x10, 32));
-        var map = Decode(scene.AsSpan(0x68, 32));
+        var map = Decode(scene.AsSpan(0x68, 64));
         var level = U32(_memory.Read(role + 0xd8ul, 4), 0);
         if (!_memory.Read(_base + 0x2c9110, 8).AsSpan().SequenceEqual(roots) ||
-            !_memory.Read(manager + 0x12cul, 0x88).AsSpan().SequenceEqual(scene) ||
+            !_memory.Read(manager + 0x12cul, 0xa8).AsSpan().SequenceEqual(scene) ||
             !_memory.Read(grid, 28).AsSpan().SequenceEqual(header) ||
             !_memory.Read(role + 0x2274ul, 0x30).AsSpan().SequenceEqual(roleData.AsSpan(0, 0x30)))
             return new(identity, "state_changed");
@@ -161,11 +172,11 @@ internal sealed class CharacterReader : ICharacterReader
         if (map.Length == 0)
             return new(identity, "map_loading");
         return new Character(identity, "readable", name, id, level, U32(roleData, 0x290), map,
-            U32(scene, 0x54), U32(roleData, 0x538)) { RoleAddress = role, SceneGrid = grid };
+            U32(scene, 0x54), U32(roleData, 0x538)) { RoleAddress = role, SceneGrid = grid, SceneFlags = U32(header, 24) };
     }
 
-    private static uint U32(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
-    private static string Decode(ReadOnlySpan<byte> data)
+    internal static uint U32(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
+    internal static string Decode(ReadOnlySpan<byte> data)
     {
         var end = data.IndexOf((byte)0);
         return end < 0 ? "" : Gbk.GetString(data[..end]);

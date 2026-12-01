@@ -1,5 +1,7 @@
 # Blockers and pending gates
 
+- P8.2 新增能力及配置组合等待授权实机。当前普通权限下游戏读取返回 Windows 错误 5，测试锁、自有内存与原生 Agent 通信已经跑通。
+
 - P8.1 普通环境读取实机返回错误 5。授权单开已完成冷启动初始化、解绑、停止和性能采样。仍需双开、错绑、重登、进程退出和多开性能实测。[实测说明](../validation/P81_MAA_TEST.md)
 
 - Independent review accepted A0 within its historical scope. B1/B2 corrections in [draft PR #1](https://github.com/327836130/MaaQQFO-Client/pull/1) passed CI 45190167862 and require independent A1 re-review.

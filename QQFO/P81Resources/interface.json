@@ -1,27 +1,179 @@
 {
   "interface_version": 2,
-  "name": "MaaQQFO P8.1",
-  "version": "0.1.0",
+  "name": "MaaQQFO P8.2",
+  "version": "0.2.0",
   "controller": [
     {
       "name": "QQ幻想 Windows 窗口",
       "type": "Win32",
-      "win32": { "window_regex": ".*(QQ幻想|QQ Fantasy|MaaQQFO P8\\.1 测试窗口).*", "screencap": "GDI" }
+      "win32": {
+        "window_regex": ".*(QQ幻想|QQ Fantasy|MaaQQFO P8\\.1 测试窗口).*",
+        "screencap": "GDI"
+      }
     }
   ],
   "agent": {
     "child_exec": "./p81-agent/QQFO.P81Agent.exe",
-    "child_args": ["./runtimes/win-x64/native"]
+    "child_args": [
+      "./runtimes/win-x64/native"
+    ]
   },
-  "resource": [{ "name": "P8.1 原子能力验收", "path": ["./p81-resource"] }],
+  "resource": [
+    {
+      "name": "P8.2 原子能力验收",
+      "path": [
+        "./p81-resource"
+      ]
+    }
+  ],
   "task": [
-    { "name": "R01 查找客户端", "entry": "Test_R01_FindClients" },
-    { "name": "R02 查询人物", "entry": "Test_R02_FindCharacters" },
-    { "name": "A01 选择人物", "entry": "Test_A01_SelectCharacter" },
-    { "name": "A02 绑定人物", "entry": "Test_A02_BindCharacter" },
-    { "name": "R03 检查绑定", "entry": "Test_R03_CheckBinding" },
-    { "name": "R04 检查就绪", "entry": "Test_R04_GameReady" },
-    { "name": "A03 解除绑定", "entry": "Test_A03_UnbindCharacter" },
-    { "name": "P8.1 初始化综合测试", "entry": "Test_Initialization" }
-  ]
+    {"name": "R01 查找客户端", "entry": "Test_R01_FindClients"},
+    {"name": "R02 查询人物", "entry": "Test_R02_FindCharacters"},
+    {"name": "A01 选择人物", "entry": "Test_A01_SelectCharacter"},
+    {"name": "A02 绑定人物", "entry": "Test_A02_BindCharacter"},
+    {"name": "R03 检查绑定", "entry": "Test_R03_CheckBinding"},
+    {"name": "R04 检查就绪", "entry": "Test_R04_GameReady"},
+    {"name": "A03 解除绑定", "entry": "Test_A03_UnbindCharacter"},
+    {"name": "P8.1 初始化综合测试", "entry": "Test_Initialization", "option": ["character_keyword"]},
+    {"name": "P8.2 关键字初始化", "entry": "Test_Initialization_ByKeyword", "option": ["character_keyword"]},
+    {"name": "P8.2 查看角色占用", "entry": "Test_Character_Occupancy"},
+    {"name": "R05 地图", "entry": "Test_R05_CheckMap", "option": ["R05_filter"]},
+    {"name": "R06 坐标", "entry": "Test_R06_CheckPosition", "option": ["R06_filter"]},
+    {"name": "R07 属性", "entry": "Test_R07_CheckAttribute", "option": ["R07_filter"]},
+    {"name": "R08 移动", "entry": "Test_R08_CheckMoving", "option": ["R08_filter"]},
+    {"name": "R09 动作状态", "entry": "Test_R09_CheckActionState", "option": ["R09_filter"]},
+    {"name": "R10 当前目标", "entry": "Test_R10_CheckTarget", "option": ["R10_filter"]},
+    {"name": "R11 怪物", "entry": "Test_R11_FindMonster", "option": ["R11_filter"]},
+    {"name": "R12 NPC", "entry": "Test_R12_FindNPC", "option": ["R12_filter"]},
+    {"name": "R13 其他玩家", "entry": "Test_R13_FindPlayer", "option": ["R13_filter"]},
+    {"name": "R14 地面物品", "entry": "Test_R14_FindGroundItem", "option": ["R14_filter"]},
+    {"name": "R15 网格可达性", "entry": "Test_R15_CheckReachable", "option": ["R15_filter"]},
+    {"name": "R31 命令状态", "entry": "Test_R31_CheckCommandState", "option": ["R31_filter"]}
+  ],
+  "option": {
+    "character_keyword": {
+      "type": "input",
+      "inputs": [
+        {"name": "character_keyword", "label": "人物名称关键字", "default": " ", "pipeline_type": "string"}
+      ],
+      "pipeline_override": {"P81_InitSelect": {"custom_action_param": {"character_keyword": "{character_keyword}"}}}
+    },
+    "R05_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "map_name", "label": "地图名称", "default": " ", "pipeline_type": "string"},
+        {"name": "resource_key", "label": "地图资源键", "default": " ", "pipeline_type": "string"},
+        {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
+      ],
+      "pipeline_override": {"Test_R05_CheckMap": {"custom_recognition_param": {"map_name": "{map_name}", "resource_key": "{resource_key}", "benchmark": "{benchmark}"}}}
+    },
+    "R06_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "coordinate_space", "label": "坐标类型 world 或 display", "default": " ", "pipeline_type": "string"},
+        {"name": "x", "label": "目标 X", "default": " ", "pipeline_type": "string"},
+        {"name": "y", "label": "目标 Y", "default": " ", "pipeline_type": "string"},
+        {"name": "tolerance", "label": "容差", "default": " ", "pipeline_type": "string"},
+        {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
+      ],
+      "pipeline_override": {"Test_R06_CheckPosition": {"custom_recognition_param": {"coordinate_space": "{coordinate_space}", "x": "{x}", "y": "{y}", "tolerance": "{tolerance}", "benchmark": "{benchmark}"}}}
+    },
+    "R07_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "attribute", "label": "属性键", "default": " ", "pipeline_type": "string"},
+        {"name": "operator", "label": "比较运算符", "default": " ", "pipeline_type": "string"},
+        {"name": "value", "label": "比较值", "default": " ", "pipeline_type": "string"},
+        {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
+      ],
+      "pipeline_override": {"Test_R07_CheckAttribute": {"custom_recognition_param": {"attribute": "{attribute}", "operator": "{operator}", "value": "{value}", "benchmark": "{benchmark}"}}}
+    },
+    "R08_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "moving", "label": "移动条件 true 或 false", "default": " ", "pipeline_type": "string"},
+        {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
+      ],
+      "pipeline_override": {"P82_CheckMovementAfter": {"custom_recognition_param": {"moving": "{moving}", "benchmark": "{benchmark}"}}}
+    },
+    "R09_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "state", "label": "动作状态原值", "default": " ", "pipeline_type": "string"},
+        {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
+      ],
+      "pipeline_override": {"Test_R09_CheckActionState": {"custom_recognition_param": {"state": "{state}", "benchmark": "{benchmark}"}}}
+    },
+    "R11_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "name", "label": "名称包含", "default": " ", "pipeline_type": "string"},
+        {"name": "template_id", "label": "模板键", "default": " ", "pipeline_type": "string"},
+        {"name": "runtime_id", "label": "运行期 ID", "default": " ", "pipeline_type": "string"},
+        {"name": "radius", "label": "世界坐标范围", "default": " ", "pipeline_type": "string"},
+        {"name": "min_count", "label": "最少数量", "default": " ", "pipeline_type": "string"},
+        {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
+      ],
+      "pipeline_override": {"Test_R11_FindMonster": {"custom_recognition_param": {"name": "{name}", "template_id": "{template_id}", "runtime_id": "{runtime_id}", "radius": "{radius}", "min_count": "{min_count}", "benchmark": "{benchmark}"}}}
+    },
+    "R12_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "name", "label": "名称包含", "default": " ", "pipeline_type": "string"},
+        {"name": "template_id", "label": "模板键", "default": " ", "pipeline_type": "string"},
+        {"name": "runtime_id", "label": "运行期 ID", "default": " ", "pipeline_type": "string"},
+        {"name": "radius", "label": "世界坐标范围", "default": " ", "pipeline_type": "string"},
+        {"name": "min_count", "label": "最少数量", "default": " ", "pipeline_type": "string"},
+        {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
+      ],
+      "pipeline_override": {"Test_R12_FindNPC": {"custom_recognition_param": {"name": "{name}", "template_id": "{template_id}", "runtime_id": "{runtime_id}", "radius": "{radius}", "min_count": "{min_count}", "benchmark": "{benchmark}"}}}
+    },
+    "R13_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "name", "label": "名称包含", "default": " ", "pipeline_type": "string"},
+        {"name": "radius", "label": "世界坐标范围", "default": " ", "pipeline_type": "string"},
+        {"name": "min_count", "label": "最少数量", "default": " ", "pipeline_type": "string"},
+        {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
+      ],
+      "pipeline_override": {"Test_R13_FindPlayer": {"custom_recognition_param": {"name": "{name}", "radius": "{radius}", "min_count": "{min_count}", "benchmark": "{benchmark}"}}}
+    },
+    "R14_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "name", "label": "名称包含", "default": " ", "pipeline_type": "string"},
+        {"name": "template_id", "label": "模板键", "default": " ", "pipeline_type": "string"},
+        {"name": "runtime_id", "label": "运行期 ID", "default": " ", "pipeline_type": "string"},
+        {"name": "radius", "label": "世界坐标范围", "default": " ", "pipeline_type": "string"},
+        {"name": "min_count", "label": "最少数量", "default": " ", "pipeline_type": "string"},
+        {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
+      ],
+      "pipeline_override": {"Test_R14_FindGroundItem": {"custom_recognition_param": {"name": "{name}", "template_id": "{template_id}", "runtime_id": "{runtime_id}", "radius": "{radius}", "min_count": "{min_count}", "benchmark": "{benchmark}"}}}
+    },
+    "R15_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "coordinate_space", "label": "坐标类型 world 或 display", "default": " ", "pipeline_type": "string"},
+        {"name": "x", "label": "目标 X", "default": " ", "pipeline_type": "string"},
+        {"name": "y", "label": "目标 Y", "default": " ", "pipeline_type": "string"},
+        {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
+      ],
+      "pipeline_override": {"Test_R15_CheckReachable": {"custom_recognition_param": {"coordinate_space": "{coordinate_space}", "x": "{x}", "y": "{y}", "benchmark": "{benchmark}"}}}
+    },
+    "R31_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "command_type", "label": "命令类型原值（十进制）", "default": " ", "pipeline_type": "string"},
+        {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
+      ],
+      "pipeline_override": {"Test_R31_CheckCommandState": {"custom_recognition_param": {"command_type": "{command_type}", "benchmark": "{benchmark}"}}}
+    },
+    "R10_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
+      ],
+      "pipeline_override": {"Test_R10_CheckTarget": {"custom_recognition_param": {"benchmark": "{benchmark}"}}}
+    }
+  }
 }

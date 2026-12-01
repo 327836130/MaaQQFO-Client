@@ -28,6 +28,16 @@ internal static class Program
                 CoreSmoke.Run();
                 return 0;
             }
+            if (args is ["--lease-fixture", var directory, var owner])
+            {
+                var leases = new CharacterLease(directory);
+                var result = leases.Acquire(new LeaseOwner(owner, owner, "smoke", Environment.ProcessId, Guid.NewGuid(),
+                    new(1234, 5678, 42, "fixture", null, true), 1, "fixture"));
+                using var handle = result.Handle;
+                Console.WriteLine(handle is null ? $"OCCUPIED {result.Owner?.InstanceName}" : "ACQUIRED");
+                if (handle is not null) Console.ReadLine();
+                return 0;
+            }
             if (args is ["--test-window"])
             {
                 var thread = new Thread(() =>
@@ -50,7 +60,7 @@ internal static class Program
 
             using var session = new AbilitySession { TaskerScope = $"{Environment.GetEnvironmentVariable("MFA_INSTANCE_ID")}:{identifier}" };
             var server = MaaAgentServer.Current.WithIdentifier(identifier);
-            foreach (var name in new[] { "QQFO_FindClients", "QQFO_FindCharacters", "QQFO_CheckBinding", "QQFO_GameReady", "QQFO_P81Probe", "QQFO_P81Timing", "QQFO_P81Controller" })
+            foreach (var name in new[] { "QQFO_FindClients", "QQFO_FindCharacters", "QQFO_CheckBinding", "QQFO_GameReady", "QQFO_P81Probe", "QQFO_P81Timing", "QQFO_P81Controller" }.Concat(CharacterReader.PerceptionNames))
                 server.Register(name, new Recognition(session));
             foreach (var name in new[] { "QQFO_SelectCharacter", "QQFO_BindCharacter", "QQFO_UnbindCharacter", "QQFO_P81ProbeAction" })
                 server.Register(name, new AgentAction(session));
@@ -92,6 +102,22 @@ internal static class Program
 internal static class Adapter
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    internal static string Keyword(string? parameter)
+    {
+        using var json = JsonDocument.Parse(string.IsNullOrWhiteSpace(parameter) ? "{}" : parameter);
+        return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("character_keyword", out var value) &&
+            value.ValueKind == JsonValueKind.String ? value.GetString()?.Trim() ?? "" : "";
+    }
+
+    internal static bool BenchmarkRequested(string? parameter)
+    {
+        if (string.IsNullOrWhiteSpace(parameter)) return false;
+        using var json = JsonDocument.Parse(parameter);
+        return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("benchmark", out var flag) &&
+            (flag.ValueKind == JsonValueKind.True || flag.ValueKind == JsonValueKind.String &&
+             string.Equals(flag.GetString(), "true", StringComparison.OrdinalIgnoreCase));
+    }
 
     internal static long? ControllerWindow(IMaaContext context)
     {
@@ -203,10 +229,13 @@ internal sealed class Recognition(AbilitySession session) : IMaaCustomRecognitio
                     value => value.Success),
                 "QQFO_P81Probe" => Adapter.Probe(args.RecognitionParam),
                 "QQFO_P81Controller" => new(true, "controller_info", MaaCallbackAccess.ControllerInfo(context)),
-                _ => new AbilityResult(false, "unknown_ability")
+                _ => CharacterReader.PerceptionNames.Contains(args.RecognitionName)
+                    ? session.Sense(Adapter.ControllerWindow(context), args.RecognitionName, parameter)
+                    : new AbilityResult(false, "unknown_ability")
             };
             var detail = Adapter.Report(args.RecognitionName, result);
-            return result.Success && results.Box.TrySetValues(0, 0, 1, 1) && results.Detail.TrySetValue(detail, false);
+            var detailWritten = results.Detail.TrySetValue(detail, false);
+            return result.Success && detailWritten && results.Box.TrySetValues(0, 0, 1, 1);
         }
         catch (Exception e) { Console.Error.WriteLine(e); return false; }
     }
@@ -220,10 +249,11 @@ internal sealed class AgentAction(AbilitySession session) : IMaaCustomAction
     {
         try
         {
+            var keyword = args.ActionName == "QQFO_SelectCharacter" ? Adapter.Keyword(args.ActionParam) : "";
             var result = args.ActionName switch
             {
-                "QQFO_SelectCharacter" => session.Select(characters => CharacterPicker.Select(characters, session.Scan,
-                    () => MaaCallbackAccess.Stopping(context))),
+                "QQFO_SelectCharacter" => session.Select(characters => CharacterPicker.Select(characters, () => session.Choices(keyword),
+                    () => MaaCallbackAccess.Stopping(context)), keyword),
                 "QQFO_BindCharacter" => session.Bind(Adapter.ControllerWindow(context)),
                 "QQFO_UnbindCharacter" => session.Unbind(),
                 "QQFO_P81ProbeAction" => Adapter.Probe(args.ActionParam),
