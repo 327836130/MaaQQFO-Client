@@ -1,6 +1,6 @@
 # Blockers and pending gates
 
-- P8.1 普通环境读取实机返回错误 5。授权单开已完成初始化、解绑、停止和性能采样。首次选角窗可见性修正已通过隐藏启动回归，等待冷启动实机结果。仍需双开、错绑、重登、进程退出和多开性能实测。[实测说明](../validation/P81_MAA_TEST.md)
+- P8.1 普通环境读取实机返回错误 5。授权单开已完成冷启动初始化、解绑、停止和性能采样。仍需双开、错绑、重登、进程退出和多开性能实测。[实测说明](../validation/P81_MAA_TEST.md)
 
 - Independent review accepted A0 within its historical scope. B1/B2 corrections in [draft PR #1](https://github.com/327836130/MaaQQFO-Client/pull/1) passed CI 45190167862 and require independent A1 re-review.
 - A2 passed owned-window GDI, FramePool and production IPC checks at 120 and 144 DPI. QQ幻想 raw GDI frame dimensions matched the client rectangle at both Windows scales. Native host integration and connected/cross-monitor DPI transitions remain.

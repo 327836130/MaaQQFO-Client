@@ -71,3 +71,5 @@ MAA 在执行 Pipeline 前已创建 Controller。A01 可显示所有候选角色
 | 23:35:39–23:35:46 | 初始化综合测试 | `discovered → scanned → selected → bound → binding_valid → ready` |
 
 双开、部分客户端未登录、窗口错配、退出和重登仍需实机检查。
+
+首次弹窗修复后的实机复测记录在 `artifacts/p81-rc8/logs/log-20261201.log` 第 151–190 行。23:41:11 新 Agent 就绪，首个业务任务是综合入口。23:41:16 记录弹窗可见。用户选中人物后，23:41:21 返回 `ready`，23:41:22 MAA 报告任务完成。

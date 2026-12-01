@@ -1,6 +1,6 @@
 # MaaQQFO handoff
 
-2026-12-01 P8.1：先读 [实测及性能记录](../validation/P81_MAA_TEST.md)。使用 `tools/build_p81.ps1` 发布包。单开初始化、解绑、停止和 R02/R03/R04 性能已记录。首次选角窗继承隐藏启动状态的问题已修复并加入回归。复测冷启动综合入口、双开错绑和角色失效。验收 Excel 副本在 `outputs/p81/`，PR #1 保持 Draft。
+2026-12-01 P8.1：先读 [实测及性能记录](../validation/P81_MAA_TEST.md)。使用 `tools/build_p81.ps1` 发布包。单开冷启动初始化、解绑、停止和 R02/R03/R04 性能已记录。首次选角窗继承隐藏启动状态的问题已修复并加入回归。下一实机检查点是双开错绑、切换角色、会话失效和多开性能。验收 Excel 副本在 `outputs/p81/`，PR #1 保持 Draft。
 
 - Branch: `phase/A0-inventory`, fork `327836130/MaaQQFO-Client`, upstream MFAAvalonia tag `v2.16.4` (`edfb87ac7a049a50b7921658cc206265c8b9e4e5`).
 - Resume with `git status`, ROADMAP, PROGRESS, BLOCKERS and EVIDENCE_MATRIX. Preserve the three original untracked bootstrap documents.
