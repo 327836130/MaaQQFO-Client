@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace QQFO.P81;
 
 internal static class CharacterPicker
@@ -12,7 +14,6 @@ internal static class CharacterPicker
                 Text = "QQ幻想 · 选择人物", Width = 850, Height = 370,
                 StartPosition = FormStartPosition.CenterScreen, ShowInTaskbar = true, TopMost = true
             };
-            window.Shown += (_, _) => window.Activate();
             using var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false };
             foreach (var (title, width) in new[] { ("人物", 110), ("运行期 ID", 90), ("等级", 52), ("地图", 110),
                          ("PID", 70), ("窗口", 235), ("状态", 140) })
@@ -62,11 +63,32 @@ internal static class CharacterPicker
             };
             ShowCharacters(characters);
             watch.Start();
-            window.ShowDialog();
+            DialogDisplay.Show(window);
         });
         picker.SetApartmentState(ApartmentState.STA);
         picker.Start();
         picker.Join();
         return result;
     }
+}
+
+internal static class DialogDisplay
+{
+    internal static void Show(Form window)
+    {
+        window.Shown += (_, _) =>
+        {
+            // MFA starts Agents with SW_HIDE. Explicitly show the first dialog after WinForms consumes that startup state.
+            const uint showWithoutMoving = 0x0040 | 0x0001 | 0x0002 | 0x0004;
+            if (!SetWindowPos(window.Handle, 0, 0, 0, 0, 0, showWithoutMoving))
+                Console.Error.WriteLine($"P81_DIALOG_SHOW_FAILED {Marshal.GetLastWin32Error()}");
+            window.Activate();
+            Console.WriteLine($"P81_DIALOG_VISIBLE {Native.IsWindowVisible(window.Handle)}");
+        };
+        window.ShowDialog();
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
 }

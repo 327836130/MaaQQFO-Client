@@ -35,7 +35,7 @@ internal static class Program
                     using var window = new Form { Text = "MaaQQFO P8.1 测试窗口", Width = 460, Height = 180 };
                     window.Controls.Add(new Label { Text = "在 MAA 中选择本窗口，运行无游戏客户端场景。", Dock = DockStyle.Fill,
                         TextAlign = ContentAlignment.MiddleCenter });
-                    window.ShowDialog();
+                    DialogDisplay.Show(window);
                 });
                 thread.SetApartmentState(ApartmentState.STA);
                 thread.Start();

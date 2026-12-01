@@ -37,7 +37,8 @@ $agent = Join-Path $package.FullName 'p81-agent'
 & $Dotnet publish "$root/QQFO/P81Agent/P81Agent.csproj" -c Release -r win-x64 --self-contained true "-p:MemoryDllPath=$memoryBuild/Memory.dll" -o $agent
 if ($LASTEXITCODE -ne 0) { throw "P8.1 publish exited $LASTEXITCODE" }
 
-$excluded = @('config', 'debug', 'logs', 'interface.json', 'p81-agent', 'p81-resource', 'p81-provenance.json')
+$excluded = @('agent', 'appsettings.json', 'backup', 'config', 'debug', 'interface.json', 'interface.jsonc',
+    'logs', 'p81-agent', 'p81-provenance.json', 'p81-resource', 'resource', 'temp')
 Get-ChildItem -LiteralPath $desktop | Where-Object { $_.Name -notin $excluded } | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $package.FullName -Recurse
 }

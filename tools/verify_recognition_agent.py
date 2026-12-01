@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import math
+from ctypes import wintypes
 
 from native_smoke import bind
 
@@ -136,7 +137,41 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
         yield (run, stop_task) if p81 else run
 
 
+def verify_first_dialog(agent):
+    user = c.WinDLL('user32', use_last_error=True)
+    enum_windows = bind(user, 'EnumWindows', wintypes.BOOL, c.c_void_p, wintypes.LPARAM)
+    get_pid = bind(user, 'GetWindowThreadProcessId', wintypes.DWORD, wintypes.HWND, c.POINTER(wintypes.DWORD))
+    visible = bind(user, 'IsWindowVisible', wintypes.BOOL, wintypes.HWND)
+    close = bind(user, 'PostMessageW', wintypes.BOOL, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+    startup = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=subprocess.SW_HIDE)
+    with subprocess.Popen([str(agent), '--test-window'], startupinfo=startup, creationflags=subprocess.CREATE_NO_WINDOW,
+                          stdout=subprocess.PIPE, text=True, encoding='utf-8') as fixture:
+        @c.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def find(hwnd, _):
+            pid = wintypes.DWORD()
+            get_pid(hwnd, c.byref(pid))
+            if pid.value == fixture.pid and visible(hwnd):
+                windows.append(hwnd)
+            return True
+
+        deadline = time.monotonic() + 8
+        windows = []
+        try:
+            while not windows and fixture.poll() is None and time.monotonic() < deadline:
+                enum_windows(find, 0)
+                time.sleep(0.05)
+            assert windows, 'Agent started with SW_HIDE did not show its first dialog'
+            assert close(windows[0], 0x0010, 0, 0), c.get_last_error()
+            stdout, _ = fixture.communicate(timeout=5)
+            assert fixture.returncode == 0 and 'P81_DIALOG_VISIBLE True' in stdout, stdout
+        finally:
+            if fixture.poll() is None:
+                fixture.kill()
+    print('PASS: first dialog becomes visible when launched with MFA Agent hidden-window flags')
+
+
 def p81_smoke(runtime, agent):
+    verify_first_dialog(agent)
     resources = Path(__file__).resolve().parents[1] / 'QQFO/P81Resources/pipeline/p81.json'
     graph = json.loads(resources.read_text(encoding='utf-8'))
     graph.update({
