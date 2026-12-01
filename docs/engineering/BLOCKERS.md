@@ -1,5 +1,7 @@
 # Blockers and pending gates
 
+- P8.1 普通进程对实机申请 `PROCESS_VM_READ` 仍返回 Windows 错误 5。用户在授权环境已成功读取并选择人物。A02 读取跨进程 Controller 的异常已修复并通过自动回归，等待用户复测绑定、解绑和双开。详见 [实测说明](../validation/P81_MAA_TEST.md)。
+
 - Independent review accepted A0 within its historical scope. B1/B2 corrections in [draft PR #1](https://github.com/327836130/MaaQQFO-Client/pull/1) passed CI 45190167862 and require independent A1 re-review.
 - A2 passed owned-window GDI, FramePool and production IPC checks at 120 and 144 DPI. QQ幻想 raw GDI frame dimensions matched the client rectangle at both Windows scales. Native host integration and connected/cross-monitor DPI transitions remain.
 - Persistent Automation and first game injection/admin components require explicit authorization under P9 §7.

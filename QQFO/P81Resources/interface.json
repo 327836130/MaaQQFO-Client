@@ -1,0 +1,27 @@
+{
+  "interface_version": 2,
+  "name": "MaaQQFO P8.1",
+  "version": "0.1.0",
+  "controller": [
+    {
+      "name": "QQ幻想 Windows 窗口",
+      "type": "Win32",
+      "win32": { "window_regex": ".*(QQ幻想|QQ Fantasy|MaaQQFO P8\\.1 测试窗口).*", "screencap": "GDI" }
+    }
+  ],
+  "agent": {
+    "child_exec": "./p81-agent/QQFO.P81Agent.exe",
+    "child_args": ["./runtimes/win-x64/native"]
+  },
+  "resource": [{ "name": "P8.1 原子能力验收", "path": ["./p81-resource"] }],
+  "task": [
+    { "name": "R01 查找客户端", "entry": "Test_R01_FindClients" },
+    { "name": "R02 查询人物", "entry": "Test_R02_FindCharacters" },
+    { "name": "A01 选择人物", "entry": "Test_A01_SelectCharacter" },
+    { "name": "A02 绑定人物", "entry": "Test_A02_BindCharacter" },
+    { "name": "R03 检查绑定", "entry": "Test_R03_CheckBinding" },
+    { "name": "R04 检查就绪", "entry": "Test_R04_GameReady" },
+    { "name": "A03 解除绑定", "entry": "Test_A03_UnbindCharacter" },
+    { "name": "P8.1 初始化综合测试", "entry": "Test_Initialization" }
+  ]
+}

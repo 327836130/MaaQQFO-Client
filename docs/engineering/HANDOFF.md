@@ -1,5 +1,7 @@
 # MaaQQFO handoff
 
+2026-12-01 P8.1：先读 [实测及性能记录](../validation/P81_MAA_TEST.md)。当前分支与 Draft PR #1 延续。使用 `tools/build_p81.ps1` 发布包。用户实测已读出单窗人物，并确认选择和取消。A02 的 .NET Controller 回调异常已改用官方 C API。当前等待实际初始化、解绑和多客户端复测。验收 Excel 副本在 `outputs/p81/`。
+
 - Branch: `phase/A0-inventory`, fork `327836130/MaaQQFO-Client`, upstream MFAAvalonia tag `v2.16.4` (`edfb87ac7a049a50b7921658cc206265c8b9e4e5`).
 - Resume with `git status`, ROADMAP, PROGRESS, BLOCKERS and EVIDENCE_MATRIX. Preserve the three original untracked bootstrap documents.
 - A0: historical asset inventory, P3/D1 evidence, P8.3 and C1/C2 checks recorded. A1: locked Windows x64 build, 15 core tests, native Agent handshake, archive checksum and GUI start/exit verified. See STAGE_A0_REVIEW.md and STAGE_A1_REVIEW.md under docs/validation.

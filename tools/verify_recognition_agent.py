@@ -8,12 +8,14 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
+import math
 
 from native_smoke import bind
 
 
 @contextmanager
-def agent_session(framework, agent, runtime, scenario):
+def agent_session(framework, agent, runtime, scenario, p81=False):
     ptr, flag, job, status = c.c_void_p, c.c_uint8, c.c_int64, c.c_int32
     client_api = c.CDLL(str(runtime / 'MaaAgentClient.dll'))
     make_resource = bind(framework, 'MaaResourceCreate', ptr)
@@ -36,13 +38,33 @@ def agent_session(framework, agent, runtime, scenario):
         identifier = read_buffer(detail).decode()
         assert bind(client_api, 'MaaAgentClientSetTimeout', flag, ptr, c.c_int64)(client, 5000)
 
-        host = subprocess.Popen([str(agent), '--offline-fixture', str(runtime), scenario, identifier],
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        arguments = ['--stdio-lifetime', str(runtime), identifier] if p81 else ['--offline-fixture', str(runtime), scenario, identifier]
+        host = subprocess.Popen([str(agent), *arguments], stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, text=True, encoding='utf-8')
 
         def stop_host():
             host.stdin.close()
             try:
                 assert host.wait(timeout=5) == 0
+                if p81:
+                    action_echo = False
+                    controller_info = False
+                    for line in host.stdout:
+                        if line.strip() == 'QQFO_P81ProbeAction {"success":true,"status":"echo","data":97}':
+                            action_echo = True
+                        if line.startswith('QQFO_P81Controller '):
+                            result = json.loads(line.split(' ', 1)[1])
+                            assert json.loads(result['data'])['type'] == 'custom', result
+                            controller_info = True
+                        if line.startswith(('QQFO_FindClients ', 'QQFO_FindCharacters ')):
+                            # Retain statuses without putting user process or character identities into CI logs.
+                            name, result = line.split(' ', 1)
+                            value = json.loads(result)
+                            detail = value['data']
+                            print(name, value['status'], detail['count'] if isinstance(detail, dict)
+                                  else [character['status'] for character in detail])
+                    assert action_echo, 'Action JSON echo missing'
+                    assert controller_info, 'Remote Controller information missing'
             except subprocess.TimeoutExpired:
                 host.kill()
                 host.wait()
@@ -51,7 +73,12 @@ def agent_session(framework, agent, runtime, scenario):
                 host.stdout.close()
 
         stack.callback(stop_host)
-        assert host.stdout.readline().strip() == 'READY', 'C++ agent did not become ready'
+        assert host.stdout.readline().strip() == ('P81_READY' if p81 else 'READY'), 'Agent did not become ready'
+        if p81:
+            list_names = bind(framework, 'MaaResourceGetNodeData', flag, ptr, c.c_char_p, ptr)
+            spec = Path(__file__).resolve().parents[1] / 'QQFO/P81Resources/interface.json'
+            for task in json.loads(spec.read_text(encoding='utf-8'))['task']:
+                assert list_names(resource, task['entry'].encode(), detail), task['entry']
         assert bind(client_api, 'MaaAgentClientConnect', flag, ptr)(client)
         stack.callback(bind(client_api, 'MaaAgentClientDisconnect', flag, ptr), client)
         pixels = c.create_string_buffer(b'\x20\x40\x60' * 64)
@@ -92,7 +119,61 @@ def agent_session(framework, agent, runtime, scenario):
                     tasker, reco.value, None, None, None, None, detail, None, None)
                 assert json.loads(read_buffer(detail))['best']['detail'] == detail_expected, read_buffer(detail)
 
-        yield run
+        def stop_task(entry):
+            post = bind(framework, 'MaaTaskerPostTask', job, ptr, c.c_char_p, c.c_char_p)
+            running = bind(framework, 'MaaTaskerRunning', flag, ptr)
+            wait = bind(framework, 'MaaTaskerWait', status, ptr, job)
+            task = post(tasker, entry, b'{}')
+            deadline = time.monotonic() + 4
+            while not running(tasker) and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert running(tasker)
+            stop = bind(framework, 'MaaTaskerPostStop', job, ptr)(tasker)
+            assert stop and wait(tasker, stop) == 3000
+            wait(tasker, task)
+            assert not running(tasker)
+
+        yield (run, stop_task) if p81 else run
+
+
+def p81_smoke(runtime, agent):
+    resources = Path(__file__).resolve().parents[1] / 'QQFO/P81Resources/pipeline/p81.json'
+    graph = json.loads(resources.read_text(encoding='utf-8'))
+    graph.update({
+        'Start': {'next': ['Probe'], 'post_delay': 0},
+        'Probe': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Probe',
+                  'custom_recognition_param': {'nonce': 73}, 'action': 'Custom',
+                  'custom_action': 'QQFO_P81ProbeAction', 'custom_action_param': {'nonce': 97}, 'post_delay': 0},
+        'StopMe': {'next': ['Never'], 'post_delay': 0, 'timeout': -1, 'rate_limit': 20},
+        'Never': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Probe', 'custom_recognition_param': {}},
+        'ControllerInfo': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Controller', 'pre_delay': 0, 'post_delay': 0},
+        'Measure': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Timing', 'pre_delay': 0, 'post_delay': 0},
+    })
+    pipeline = Path('bundle/pipeline')
+    pipeline.mkdir(parents=True)
+    (pipeline / 'p81.json').write_text(json.dumps(graph), encoding='utf-8')
+    with os.add_dll_directory(str(runtime)):
+        framework = c.CDLL(str(runtime / 'MaaFramework.dll'))
+        with agent_session(framework, agent, runtime, '', p81=True) as (run, stop):
+            run(b'Start', b'Probe', {'success': True, 'status': 'echo', 'data': 73})
+            run(b'ControllerInfo', b'ControllerInfo')
+            run(b'Test_R01_FindClients', b'Test_R01_FindClients')
+            run(b'Test_R02_FindCharacters', b'Test_R02_FindCharacters')
+            run(b'Test_A03_UnbindCharacter', b'Test_A03_UnbindCharacter')
+
+            def measure():
+                start = time.perf_counter_ns()
+                run(b'Measure', b'Measure')
+                return (time.perf_counter_ns() - start) / 1000
+
+            cold = measure()
+            for _ in range(15):
+                measure()
+            values = sorted(measure() for _ in range(100))
+            percentiles = ' '.join(f'p{p}={values[math.ceil(p / 100 * len(values)) - 1]:.3f}' for p in (50, 95, 99))
+            print(f'PERF Maa_empty_Custom_task us cold={cold:.3f} n={len(values)} {percentiles} max={values[-1]:.3f}')
+            stop(b'StopMe')
+    print('OFFLINE_PASS: C# Agent IPC, JSON recognition and action, and Maa task stop')
 
 
 def smoke(runtime, agent):
@@ -147,12 +228,14 @@ if __name__ == '__main__':
     parser.add_argument('runtime', type=Path)
     parser.add_argument('agent', type=Path)
     parser.add_argument('--child', action='store_true')
+    parser.add_argument('--p81', action='store_true')
     args = parser.parse_args()
     runtime, agent = args.runtime.resolve(), args.agent.resolve()
     if args.child:
-        smoke(runtime, agent)
+        (p81_smoke if args.p81 else smoke)(runtime, agent)
     else:
         with tempfile.TemporaryDirectory(prefix='qqfo-a7-') as temp:
-            result = subprocess.run([sys.executable, str(Path(__file__).resolve()), str(runtime), str(agent), '--child'],
+            flags = ['--child', '--p81'] if args.p81 else ['--child']
+            result = subprocess.run([sys.executable, str(Path(__file__).resolve()), str(runtime), str(agent), *flags],
                                     cwd=temp, timeout=75)
             raise SystemExit(result.returncode)

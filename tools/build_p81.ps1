@@ -1,0 +1,59 @@
+param(
+    [string]$Dotnet = 'dotnet',
+    [string]$DesktopBuild = 'bin/AnyCPU/Release',
+    [string]$Output = 'artifacts/p81-preview',
+    [string]$Proxy
+)
+
+$ErrorActionPreference = 'Stop'
+Set-Location (Join-Path $PSScriptRoot '..')
+$root = (Get-Location).Path
+$revision = '6f0b21756a60a3a7ee815d623a8dc2c99eab323b'
+$expected = 'C7A3B702A8C98BFC6823B7C18C62D4645ED8D2CA14FA99A68A4247FE783A4603'
+$dependency = New-Item -ItemType Directory -Path 'artifacts/p81-deps' -Force
+$zip = Join-Path $dependency.FullName 'memory-6f0b217.zip'
+$desktop = (Resolve-Path -LiteralPath $DesktopBuild).Path
+if (!(Test-Path -LiteralPath (Join-Path $desktop 'runtimes/win-x64/native/MaaAgentServer.dll'))) {
+    throw 'The pinned Windows desktop build is required.'
+}
+if (Test-Path -LiteralPath $Output) { throw "Output already exists: $Output" }
+if (!(Test-Path -LiteralPath $zip)) {
+    $download = @{ Uri = "https://codeload.github.com/erfg12/memory.dll/zip/$revision"; OutFile = $zip; TimeoutSec = 90 }
+    if ($Proxy) { $download.Proxy = $Proxy }
+    Invoke-WebRequest @download
+}
+if ((Get-FileHash -LiteralPath $zip).Hash -ne $expected) { throw 'Memory.dll source archive hash mismatch.' }
+$unpacked = New-Item -ItemType Directory -Path (Join-Path $dependency.FullName ([guid]::NewGuid().ToString('N')))
+Expand-Archive -LiteralPath $zip -DestinationPath $unpacked.FullName
+$source = Join-Path $unpacked.FullName "memory.dll-$revision"
+$memoryProject = @(Get-ChildItem -LiteralPath $source -Recurse -Filter Memory.csproj)
+if ($memoryProject.Count -ne 1) { throw 'Expected one Memory.csproj.' }
+$memoryBuild = Join-Path $unpacked.FullName 'build'
+& $Dotnet build $memoryProject[0].FullName -c Release -p:GeneratePackageOnBuild=false -p:Platform=x64 -p:PlatformTarget=x64 "-p:SourceRevisionId=$revision" -o $memoryBuild
+if ($LASTEXITCODE -ne 0) { throw "Memory.dll build exited $LASTEXITCODE" }
+
+$package = New-Item -ItemType Directory -Path $Output
+$agent = Join-Path $package.FullName 'p81-agent'
+& $Dotnet publish "$root/QQFO/P81Agent/P81Agent.csproj" -c Release -r win-x64 --self-contained true "-p:MemoryDllPath=$memoryBuild/Memory.dll" -o $agent
+if ($LASTEXITCODE -ne 0) { throw "P8.1 publish exited $LASTEXITCODE" }
+
+$excluded = @('config', 'debug', 'logs', 'interface.json', 'p81-agent', 'p81-resource', 'p81-provenance.json')
+Get-ChildItem -LiteralPath $desktop | Where-Object { $_.Name -notin $excluded } | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination $package.FullName -Recurse
+}
+Copy-Item -LiteralPath 'QQFO/P81Resources/interface.json' -Destination $package.FullName
+Copy-Item -LiteralPath 'QQFO/P81Resources/启动无客户端测试窗口.cmd' -Destination $package.FullName
+Copy-Item -LiteralPath 'docs/validation/P81_MAA_TEST.md' -Destination $package.FullName
+$resources = New-Item -ItemType Directory -Path (Join-Path $package.FullName 'p81-resource')
+Copy-Item -LiteralPath 'QQFO/P81Resources/pipeline' -Destination $resources.FullName -Recurse
+Copy-Item -LiteralPath (Join-Path $source 'LICENSE') -Destination (Join-Path $agent 'Memory.LICENSE.txt')
+Copy-Item -LiteralPath $zip -Destination (Join-Path $agent 'Memory.source.zip')
+@{
+    sourceCommit = (git rev-parse HEAD)
+    sdk = (& $Dotnet --version)
+    memorySourceCommit = $revision
+    memorySourceSha256 = $expected
+    memoryDllSha256 = (Get-FileHash -LiteralPath (Join-Path $agent 'Memory.dll')).Hash
+    frameworkDllSha256 = (Get-FileHash -LiteralPath (Join-Path $desktop 'runtimes/win-x64/native/MaaFramework.dll')).Hash
+} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $package.FullName 'p81-provenance.json') -Encoding UTF8
+Write-Host $package.FullName

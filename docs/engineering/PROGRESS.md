@@ -1,4 +1,6 @@
 # Progress
+
+2026-12-01 P8.1: published the x64 C# Agent and integrated all seven first-batch capabilities and eight test entries. Official Agent IPC, desktop connection, owned memory, and multi-client session fixtures passed. User's authorized retest read real role fields and completed selection. A02 failed on the managed Controller getter. Fixed using the native callback API and verified remote Controller discovery. P8.1 remains VERIFY_PENDING. See [P81_MAA_TEST.md](../validation/P81_MAA_TEST.md).
 2026-11-18: Read AGENTS and both authoritative documents. Workspace initially has six documentation files and no Git repository. Added runnable SHA256 asset inventory tool and ran it against 17.MaaQQFantasy. GitHub connector authenticated as 327836130; initial Maa search returned MaaFramework only. Search is not proof that other repositories do not exist.
 No client build, PR or live validation completed yet.
 

@@ -1,0 +1,15 @@
+{
+  "Test_R01_FindClients": { "recognition": "Custom", "custom_recognition": "QQFO_FindClients" },
+  "Test_R02_FindCharacters": { "recognition": "Custom", "custom_recognition": "QQFO_FindCharacters" },
+  "Test_A01_SelectCharacter": { "action": "Custom", "custom_action": "QQFO_SelectCharacter" },
+  "Test_A02_BindCharacter": { "action": "Custom", "custom_action": "QQFO_BindCharacter" },
+  "Test_R03_CheckBinding": { "recognition": "Custom", "custom_recognition": "QQFO_CheckBinding" },
+  "Test_R04_GameReady": { "recognition": "Custom", "custom_recognition": "QQFO_GameReady" },
+  "Test_A03_UnbindCharacter": { "action": "Custom", "custom_action": "QQFO_UnbindCharacter" },
+  "Test_Initialization": { "timeout": 3000, "next": ["P81_InitDiscover"] },
+  "P81_InitDiscover": { "recognition": "Custom", "custom_recognition": "QQFO_FindClients", "next": ["P81_InitRead"] },
+  "P81_InitRead": { "recognition": "Custom", "custom_recognition": "QQFO_FindCharacters", "next": ["P81_InitSelect"] },
+  "P81_InitSelect": { "action": "Custom", "custom_action": "QQFO_SelectCharacter", "next": ["P81_InitBind"] },
+  "P81_InitBind": { "action": "Custom", "custom_action": "QQFO_BindCharacter", "timeout": 3000, "next": ["P81_InitCheck"] },
+  "P81_InitCheck": { "recognition": "Custom", "custom_recognition": "QQFO_CheckBinding", "timeout": 3000, "next": ["Test_R04_GameReady"] }
+}

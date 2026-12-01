@@ -1,0 +1,207 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using MaaFramework.Binding;
+using MaaFramework.Binding.Custom;
+
+namespace QQFO.P81;
+
+internal static class Program
+{
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool SetDllDirectory(string directory);
+
+    public static int Main(string[] args)
+    {
+        try
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            Console.OutputEncoding = new UTF8Encoding(false);
+            if (args is ["--memory-smoke"])
+            {
+                VerifyMemory();
+                return 0;
+            }
+            if (args is ["--core-smoke"])
+            {
+                CoreSmoke.Run();
+                return 0;
+            }
+            if (args is ["--test-window"])
+            {
+                var thread = new Thread(() =>
+                {
+                    using var window = new Form { Text = "MaaQQFO P8.1 测试窗口", Width = 460, Height = 180 };
+                    window.Controls.Add(new Label { Text = "在 MAA 中选择本窗口，运行无游戏客户端场景。", Dock = DockStyle.Fill,
+                        TextAlign = ContentAlignment.MiddleCenter });
+                    window.ShowDialog();
+                });
+                thread.SetApartmentState(ApartmentState.STA);
+                thread.Start();
+                thread.Join();
+                return 0;
+            }
+            var stdio = args is ["--stdio-lifetime", _, _];
+            if (stdio)
+                args = args[1..];
+            if (args is not [var runtime, var identifier] || !SetDllDirectory(Path.GetFullPath(runtime)))
+                return 2;
+
+            using var session = new AbilitySession { TaskerScope = $"{Environment.GetEnvironmentVariable("MFA_INSTANCE_ID")}:{identifier}" };
+            var server = MaaAgentServer.Current.WithIdentifier(identifier);
+            foreach (var name in new[] { "QQFO_FindClients", "QQFO_FindCharacters", "QQFO_CheckBinding", "QQFO_GameReady", "QQFO_P81Probe", "QQFO_P81Timing", "QQFO_P81Controller" })
+                server.Register(name, new Recognition(session));
+            foreach (var name in new[] { "QQFO_SelectCharacter", "QQFO_BindCharacter", "QQFO_UnbindCharacter", "QQFO_P81ProbeAction" })
+                server.Register(name, new AgentAction(session));
+            server.StartUp();
+            Console.WriteLine("P81_READY");
+            if (stdio)
+            {
+                Console.Read();
+                server.ShutDown();
+            }
+            else
+                server.Join();
+            return 0;
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine(e);
+            return 1;
+        }
+    }
+
+    private static void VerifyMemory()
+    {
+        using var process = Process.GetCurrentProcess();
+        using var memory = ReadOnlyMemory.Open(process.Id, process.StartTime.ToFileTimeUtc(), Environment.Is64BitProcess);
+        var address = Marshal.AllocHGlobal(4);
+        try
+        {
+            Marshal.WriteInt32(address, 0x12345678);
+            if (BitConverter.ToInt32(memory.Read((ulong)address, 4)) != 0x12345678)
+                throw new InvalidOperationException("Memory.dll did not return the fixture value");
+            CoreSmoke.Measure("owned_memory_read", () => memory.Read((ulong)address, 4));
+            Console.WriteLine("PASS Memory.dll exact read of test-owned process");
+        }
+        finally { Marshal.FreeHGlobal(address); }
+    }
+}
+
+internal static class Adapter
+{
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    internal static long? ControllerWindow(IMaaContext context)
+    {
+        var info = MaaCallbackAccess.ControllerInfo(context);
+        if (string.IsNullOrWhiteSpace(info))
+            return null;
+        using var json = JsonDocument.Parse(info);
+        var root = json.RootElement;
+        return root.TryGetProperty("type", out var type) && type.GetString() == "win32" &&
+            root.TryGetProperty("hwnd", out var hwnd) && hwnd.TryGetInt64(out var value) && value > 0
+                ? value : null;
+    }
+
+    internal static AbilityResult Probe(string? parameter)
+    {
+        using var json = JsonDocument.Parse(parameter ?? "null");
+        return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("nonce", out var nonce)
+            ? new(true, "echo", nonce.Clone()) : new(false, "nonce_required");
+    }
+
+    internal static string Report(string ability, AbilityResult result)
+    {
+        var json = JsonSerializer.Serialize(result, Json);
+        Console.WriteLine($"{ability} {json}");
+        return json;
+    }
+}
+
+internal static class MaaCallbackAccess
+{
+    private const string Framework = "MaaFramework.dll";
+
+    // The managed Tasker.Controller getter expects a locally bound managed instance.
+    // A remote Agent callback instead supplies borrowed proxies through the native API.
+    internal static string? ControllerInfo(IMaaContext context)
+    {
+        var tasker = ContextTasker(context);
+        var controller = tasker == 0 ? 0 : MaaTaskerGetController(tasker);
+        if (controller == 0) return null;
+        var buffer = MaaStringBufferCreate();
+        if (buffer == 0) return null;
+        try { return MaaControllerGetInfo(controller, buffer) != 0 ? Marshal.PtrToStringUTF8(MaaStringBufferGet(buffer)) : null; }
+        finally { MaaStringBufferDestroy(buffer); }
+    }
+
+    internal static bool Stopping(IMaaContext context)
+    {
+        var tasker = ContextTasker(context);
+        return tasker == 0 || MaaTaskerStopping(tasker) != 0;
+    }
+
+    private static nint ContextTasker(IMaaContext context) => context is MaaContext callback
+        ? MaaContextGetTasker(callback.Handle) : 0;
+
+    [DllImport(Framework, CallingConvention = CallingConvention.Cdecl)] private static extern nint MaaContextGetTasker(nint context);
+    [DllImport(Framework, CallingConvention = CallingConvention.Cdecl)] private static extern nint MaaTaskerGetController(nint tasker);
+    [DllImport(Framework, CallingConvention = CallingConvention.Cdecl)] private static extern byte MaaTaskerStopping(nint tasker);
+    [DllImport(Framework, CallingConvention = CallingConvention.Cdecl)] private static extern byte MaaControllerGetInfo(nint controller, nint buffer);
+    [DllImport(Framework, CallingConvention = CallingConvention.Cdecl)] private static extern nint MaaStringBufferCreate();
+    [DllImport(Framework, CallingConvention = CallingConvention.Cdecl)] private static extern nint MaaStringBufferGet(nint buffer);
+    [DllImport(Framework, CallingConvention = CallingConvention.Cdecl)] private static extern void MaaStringBufferDestroy(nint buffer);
+}
+
+internal sealed class Recognition(AbilitySession session) : IMaaCustomRecognition
+{
+    public string Name { get; set; } = nameof(Recognition);
+
+    public bool Analyze<T>(T context, in AnalyzeArgs args, in AnalyzeResults results) where T : IMaaContext
+    {
+        try
+        {
+            if (args.RecognitionName == "QQFO_P81Timing")
+                return results.Box.TrySetValues(0, 0, 1, 1);
+            var result = args.RecognitionName switch
+            {
+                "QQFO_FindClients" => session.FindClients(),
+                "QQFO_FindCharacters" => new(true, "scanned", session.Scan()),
+                "QQFO_CheckBinding" => session.Check(Adapter.ControllerWindow(context), false),
+                "QQFO_GameReady" => session.Check(Adapter.ControllerWindow(context), true),
+                "QQFO_P81Probe" => Adapter.Probe(args.RecognitionParam),
+                "QQFO_P81Controller" => new(true, "controller_info", MaaCallbackAccess.ControllerInfo(context)),
+                _ => new AbilityResult(false, "unknown_ability")
+            };
+            var detail = Adapter.Report(args.RecognitionName, result);
+            return result.Success && results.Box.TrySetValues(0, 0, 1, 1) && results.Detail.TrySetValue(detail, false);
+        }
+        catch (Exception e) { Console.Error.WriteLine(e); return false; }
+    }
+}
+
+internal sealed class AgentAction(AbilitySession session) : IMaaCustomAction
+{
+    public string Name { get; set; } = nameof(AgentAction);
+
+    public bool Run<T>(T context, in RunArgs args, in RunResults results) where T : IMaaContext
+    {
+        try
+        {
+            var result = args.ActionName switch
+            {
+                "QQFO_SelectCharacter" => session.Select(characters => CharacterPicker.Select(characters, session.Scan,
+                    () => MaaCallbackAccess.Stopping(context))),
+                "QQFO_BindCharacter" => session.Bind(Adapter.ControllerWindow(context)),
+                "QQFO_UnbindCharacter" => session.Unbind(),
+                "QQFO_P81ProbeAction" => Adapter.Probe(args.ActionParam),
+                _ => new AbilityResult(false, "unknown_ability")
+            };
+            Adapter.Report(args.ActionName, result);
+            return result.Success;
+        }
+        catch (Exception e) { Console.Error.WriteLine(e); return false; }
+    }
+}
