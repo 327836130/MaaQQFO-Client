@@ -7,7 +7,12 @@ internal static class CharacterPicker
         Character? result = null;
         var picker = new Thread(() =>
         {
-            using var window = new Form { Text = "QQ幻想 · 选择人物", Width = 850, Height = 370, StartPosition = FormStartPosition.CenterScreen };
+            using var window = new Form
+            {
+                Text = "QQ幻想 · 选择人物", Width = 850, Height = 370,
+                StartPosition = FormStartPosition.CenterScreen, ShowInTaskbar = true, TopMost = true
+            };
+            window.Shown += (_, _) => window.Activate();
             using var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false };
             foreach (var (title, width) in new[] { ("人物", 110), ("运行期 ID", 90), ("等级", 52), ("地图", 110),
                          ("PID", 70), ("窗口", 235), ("状态", 140) })

@@ -118,6 +118,32 @@ internal static class Adapter
         Console.WriteLine($"{ability} {json}");
         return json;
     }
+
+    internal static AbilityResult Observe(string? parameter, string label, Func<AbilityResult> operation,
+        Func<AbilityResult, bool> usable)
+    {
+        if (string.IsNullOrWhiteSpace(parameter)) return operation();
+        using var json = JsonDocument.Parse(parameter);
+        if (json.RootElement.ValueKind != JsonValueKind.Object ||
+            !json.RootElement.TryGetProperty("benchmark", out var flag) || flag.ValueKind != JsonValueKind.True)
+            return operation();
+        var started = Stopwatch.GetTimestamp();
+        var first = operation();
+        var firstElapsed = Stopwatch.GetElapsedTime(started).TotalMicroseconds;
+        if (!usable(first)) return first;
+        var failures = 0;
+        var last = first;
+        string sampleName = first.Data is List<Character> characters ? $"{label}_{characters.Count}_candidate" : label;
+        CoreSmoke.MeasureSteady(sampleName, () =>
+        {
+            last = operation();
+            if (!usable(last) || (first.Data is List<Character> initial && last.Data is List<Character> next &&
+                !initial.Select(x => (x.Client, x.RuntimeId)).SequenceEqual(next.Select(x => (x.Client, x.RuntimeId)))))
+                failures++;
+        }, firstElapsed);
+        Console.WriteLine($"PERF_SAMPLE_STATUS {sampleName} noncomparable={failures}");
+        return last;
+    }
 }
 
 internal static class MaaCallbackAccess
@@ -165,12 +191,16 @@ internal sealed class Recognition(AbilitySession session) : IMaaCustomRecognitio
         {
             if (args.RecognitionName == "QQFO_P81Timing")
                 return results.Box.TrySetValues(0, 0, 1, 1);
+            var parameter = args.RecognitionParam;
             var result = args.RecognitionName switch
             {
                 "QQFO_FindClients" => session.FindClients(),
-                "QQFO_FindCharacters" => new(true, "scanned", session.Scan()),
-                "QQFO_CheckBinding" => session.Check(Adapter.ControllerWindow(context), false),
-                "QQFO_GameReady" => session.Check(Adapter.ControllerWindow(context), true),
+                "QQFO_FindCharacters" => Adapter.Observe(parameter, "r02_scan", () => new(true, "scanned", session.Scan()),
+                    value => value.Data is List<Character> characters && characters.Any(x => x.Status == "readable")),
+                "QQFO_CheckBinding" => Adapter.Observe(parameter, "r03_binding", () => session.Check(Adapter.ControllerWindow(context), false),
+                    value => value.Success),
+                "QQFO_GameReady" => Adapter.Observe(parameter, "r04_ready", () => session.Check(Adapter.ControllerWindow(context), true),
+                    value => value.Success),
                 "QQFO_P81Probe" => Adapter.Probe(args.RecognitionParam),
                 "QQFO_P81Controller" => new(true, "controller_info", MaaCallbackAccess.ControllerInfo(context)),
                 _ => new AbilityResult(false, "unknown_ability")

@@ -1,6 +1,6 @@
 # MaaQQFO handoff
 
-2026-12-01 P8.1：先读 [实测及性能记录](../validation/P81_MAA_TEST.md)。当前分支与 Draft PR #1 延续。使用 `tools/build_p81.ps1` 发布包。用户实测已读出单窗人物，并确认选择和取消。A02 的 .NET Controller 回调异常已改用官方 C API。当前等待实际初始化、解绑和多客户端复测。验收 Excel 副本在 `outputs/p81/`。
+2026-12-01 P8.1：先读 [实测及性能记录](../validation/P81_MAA_TEST.md)。当前分支与 Draft PR #1 延续。使用 `tools/build_p81.ps1` 发布包。Controller 回调修复后，单开初始化、解绑和停止已记录。下一检查点是读取 R02/R03/R04 性能日志，复测双开错绑和角色失效。验收 Excel 副本在 `outputs/p81/`。
 
 - Branch: `phase/A0-inventory`, fork `327836130/MaaQQFO-Client`, upstream MFAAvalonia tag `v2.16.4` (`edfb87ac7a049a50b7921658cc206265c8b9e4e5`).
 - Resume with `git status`, ROADMAP, PROGRESS, BLOCKERS and EVIDENCE_MATRIX. Preserve the three original untracked bootstrap documents.

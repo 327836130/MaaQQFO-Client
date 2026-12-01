@@ -1,6 +1,6 @@
 # Roadmap
 
-2026-12-01 P8.1 `VERIFY_PENDING`。用户指定 C# Agent 首批七项能力，八个 MAA 入口已接入。实测已读出单窗人物，Controller 回调修复等待复测。其余 62 项等待首批验收。
+2026-12-01 P8.1 `VERIFY_PENDING`。C# Agent 首批七项能力和八个 MAA 入口已接入。用户实测单开初始化、解绑和停止已有通过记录。剩余实机验收包括双开、错绑、重登与性能。其余 62 项等待首批验收。
 
 | Stage | Status | Next acceptance gate |
 |---|---|---|

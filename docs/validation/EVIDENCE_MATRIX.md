@@ -1,6 +1,6 @@
 # Evidence matrix
 
-- P8.1 `VERIFY_PENDING`。官方 Agent IPC、JSON 参数、任务停止、桌面连接、自有内存读取和合成会话已验证。授权实机已发现单窗、读取人物并验证选中与取消。跨进程 Controller 修复已通过自动回归，等待实机复测。[测试入口和性能证据](P81_MAA_TEST.md)
+- P8.1 `VERIFY_PENDING`。官方 Agent IPC、任务停止、桌面连接、自有内存读取和合成会话已验证。授权单开实机记录覆盖选角及取消、Controller 对应关系、就绪、解绑和停止。双开、错绑和重登等待实测。[测试入口和性能证据](P81_MAA_TEST.md)
 Updated 2026-11-19. All current QQ幻想 live acceptance remains pending.
 
 | Area | Evidence | Result and exact scope |

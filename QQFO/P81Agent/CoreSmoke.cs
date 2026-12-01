@@ -49,8 +49,13 @@ internal static class CoreSmoke
 
     internal static void Measure(string name, Action action)
     {
-        const int count = 100;
         var cold = Elapsed(action);
+        MeasureSteady(name, action, cold);
+    }
+
+    internal static void MeasureSteady(string name, Action action, double cold)
+    {
+        const int count = 100;
         for (var i = 0; i < 15; i++) action();
         var stable = new double[count];
         for (var i = 0; i < count; i++) stable[i] = Elapsed(action);
