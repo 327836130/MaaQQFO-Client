@@ -1,0 +1,28 @@
+# P6.12-C 验收记录
+
+- 日期 2026-12-02
+- 开发基线 `131dfbaf1819c8ccb93f0afbb75ba4641dafac0f`
+- 专项状态 `NOT_VERIFIED`
+
+P6.11 历史报告记载的是用户离线环境下的 CE 实验。此次重新运行了基线中的自有窗口和 Agent 回归。没有执行 Code Cave 安装、原线程指令改写或卸载实验。
+
+## 基线回归
+
+本次使用本机 `artifacts/p612-131dfba`，对照包内 `p81-provenance.json` 校验源码提交以及 `MoveToFixture.exe` 和 `Memory.dll` 的 SHA-256。沿用 Memory.dll 1.2.28 和固定源码提交 `6f0b21756a60a3a7ee815d623a8dc2c99eab323b`。
+
+| 复验 | 基线上实际观察 |
+| --- | --- |
+| PE32 自检 | 测试模型逐步到达 `(100,98)`，周期计数 5，提交和完成计数各 1 |
+| Maa Win32 Controller 与 Custom | 第一个窗口从 `(80,90)` 相对移动到 `(200,90)`，随后到达 `(240,180)`，提交数为 2 |
+| 同目标再次运行 | 返回 `fixture_already_at_target`，窗口提交数仍为 2 |
+| 超时与 Maa 停止 | 分别返回 `fixture_timeout` 和 `fixture_cancelled`，两个结果均确认停止 |
+| 独立窗口 | 第二个窗口从初始位置开始，单独提交一次。测试进程分别核对窗口线程，观测 ID 为 31692 和 34944 |
+| 退出与重连 | 拒绝已失效窗口句柄，能够连接新启动的自有窗口 |
+| Memory.dll | `--memory-smoke` 通过，精确读回自有进程测试值 |
+| 历史 Agent 回归 | P8.3.1、Maa IPC、JSON Recognition/Action、任务停止、角色占用及崩溃恢复通过 |
+
+上表的周期、线程和计数由现有窗口逻辑提供。窗口运行说明及原始验收范围见 [P6.12 自有窗口](P612_OWNED_FIXTURE.md)。本次本地原始日志位于 `artifacts/p612c-owned-baseline.log`、`artifacts/p612c-memory-baseline.log` 和 `artifacts/p612c-agent-baseline.log`。
+
+## P6.12-C 专项验收
+
+本次未实现 `CodeCaveFixtureExecutor`、实验目标配置或安装、执行和恢复模块。没有产生 Cave 空闲计数、原生函数调用次数、调用线程一致性、寄存器恢复、堆栈平衡或原始字节恢复证据，也没有对应的 Maa 入口或专项发布包。用户无需提供其他目标地址或复测 QQ幻想。

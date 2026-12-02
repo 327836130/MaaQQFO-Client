@@ -75,3 +75,5 @@ A6 [runtime qualification](STAGE_A6_REVIEW.md) passed the synthetic signature/st
 A7 [recognition Agent](STAGE_A7_REVIEW.md) passed six offline recognitions through real Maa Agent IPC, including three native branches and isolated details.
 
 P6.12 [自有窗口](P612_OWNED_FIXTURE.md) 已通过本地 Maa Win32 Controller、周期线程、同窗并发拒绝及双窗口隔离测试。真实 QQ幻想原线程执行未验证。
+
+P6.12-C [专项验收记录](P612_CODECAVE_FIXTURE.md) 为 `NOT_VERIFIED`。已复验 `131dfba` 的自有窗口和 Agent 基线。缺少 Code Cave 安装、原线程执行及恢复证据。
