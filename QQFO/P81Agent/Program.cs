@@ -26,7 +26,14 @@ internal static class Program
             if (args is ["--core-smoke"])
             {
                 CoreSmoke.Run();
+                ActionFixture.Verify();
                 return 0;
+            }
+            if (args is ["--action-fixture", var parameters])
+            {
+                var receipt = ActionFixture.Run(parameters, () => false);
+                Console.WriteLine(JsonSerializer.Serialize(receipt, Adapter.Json));
+                return receipt.Success ? 0 : 1;
             }
             if (args is ["--lease-fixture", var directory, var owner])
             {
@@ -62,7 +69,7 @@ internal static class Program
             var server = MaaAgentServer.Current.WithIdentifier(identifier);
             foreach (var name in new[] { "QQFO_FindClients", "QQFO_FindCharacters", "QQFO_CheckBinding", "QQFO_GameReady", "QQFO_P81Probe", "QQFO_P81Timing", "QQFO_P81Controller" }.Concat(CharacterReader.PerceptionNames))
                 server.Register(name, new Recognition(session));
-            foreach (var name in new[] { "QQFO_SelectCharacter", "QQFO_BindCharacter", "QQFO_UnbindCharacter", "QQFO_P81ProbeAction" })
+            foreach (var name in new[] { "QQFO_SelectCharacter", "QQFO_BindCharacter", "QQFO_UnbindCharacter", "QQFO_P81ProbeAction", ActionFixture.Name })
                 server.Register(name, new AgentAction(session));
             server.StartUp();
             Console.WriteLine("P81_READY");
@@ -262,6 +269,7 @@ internal sealed class AgentAction(AbilitySession session) : IMaaCustomAction
                 "QQFO_BindCharacter" => session.Bind(Adapter.ControllerWindow(context)),
                 "QQFO_UnbindCharacter" => session.Unbind(),
                 "QQFO_P81ProbeAction" => Adapter.Probe(args.ActionParam),
+                ActionFixture.Name => ActionFixture.Run(args.ActionParam, () => MaaCallbackAccess.Stopping(context)),
                 _ => new AbilityResult(false, "unknown_ability")
             };
             Adapter.Report(args.ActionName, result);

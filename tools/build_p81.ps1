@@ -47,6 +47,7 @@ Copy-Item -LiteralPath 'QQFO/P81Resources/启动无客户端测试窗口.cmd' -D
 Copy-Item -LiteralPath 'docs/validation/P81_MAA_TEST.md' -Destination $package.FullName
 Copy-Item -LiteralPath 'docs/validation/P82_MAA_TEST.md' -Destination $package.FullName
 Copy-Item -LiteralPath 'docs/validation/P83_MAA_TEST.md','docs/validation/P83_ACCEPTANCE.md' -Destination $package.FullName
+Copy-Item -LiteralPath 'docs/validation/P831_ACTION_TEST.md' -Destination $package.FullName
 $resources = New-Item -ItemType Directory -Path (Join-Path $package.FullName 'p81-resource')
 Copy-Item -LiteralPath 'QQFO/P81Resources/pipeline' -Destination $resources.FullName -Recurse
 Copy-Item -LiteralPath (Join-Path $source 'LICENSE') -Destination (Join-Path $agent 'Memory.LICENSE.txt')

@@ -30,5 +30,6 @@
   "Test_R15_CheckReachable": {"recognition":"Custom","custom_recognition":"QQFO_CheckReachable"},
   "Test_R31_CheckCommandState": {"recognition":"Custom","custom_recognition":"QQFO_CheckCommandState"},
   "Test_R16_CheckDialogue": { "recognition": "Custom", "custom_recognition": "QQFO_CheckDialogue" },
-  "Test_R17_FindDialogueOption": { "recognition": "Custom", "custom_recognition": "QQFO_FindDialogueOption" }
+  "Test_R17_FindDialogueOption": { "recognition": "Custom", "custom_recognition": "QQFO_FindDialogueOption" },
+  "Test_P831_ActionFixture": { "action": "Custom", "custom_action": "QQFO_P831VerifyActionFixture", "custom_action_param": { "left": 19, "right": 23, "timeout_ms": 1000 }, "pre_delay": 0, "post_delay": 0 }
 }

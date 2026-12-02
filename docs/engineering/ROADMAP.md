@@ -1,5 +1,7 @@
 # Roadmap
 
+P8.3.1 自有进程 Action 工程回归通过。外部进程 Code Cave 和 A04/A07 迁移保持阻塞。R17 与 A08 暂停开发。[P8.3.1 专项记录](../validation/P831_ACTION_TEST.md)
+
 P8.3 只读预览 `VERIFY_PENDING`。R16 可验收，R17 提供缓存诊断。六项注入型 Action 和两个综合入口阻塞。[P8.3 验收记录](../validation/P83_ACCEPTANCE.md)
 
 P8.2 `VERIFY_PENDING`。已完成双开实机取证与阶段验收报告。当前保留同窗关键字初始化、0.2.1 实机反馈和未覆盖场景的待验证项。[阶段验收报告](../validation/P82_ACCEPTANCE.md)

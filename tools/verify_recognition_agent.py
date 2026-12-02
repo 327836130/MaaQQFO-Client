@@ -40,8 +40,9 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
         assert bind(client_api, 'MaaAgentClientSetTimeout', flag, ptr, c.c_int64)(client, 5000)
 
         arguments = ['--stdio-lifetime', str(runtime), identifier] if p81 else ['--offline-fixture', str(runtime), scenario, identifier]
-        host = subprocess.Popen([str(agent), *arguments], stdin=subprocess.PIPE,
-                                stdout=subprocess.PIPE, text=True, encoding='utf-8')
+        host_log = Path(stack.enter_context(tempfile.TemporaryDirectory())) / 'agent.log'
+        with host_log.open('wb') as output:
+            host = subprocess.Popen([str(agent), *arguments], stdin=subprocess.PIPE, stdout=output)
 
         def stop_host():
             host.stdin.close()
@@ -52,7 +53,10 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
                     controller_info = False
                     unbound = set()
                     map_feedback = False
-                    for line in host.stdout:
+                    fixture_results = []
+                    for line in host_log.read_text(encoding='utf-8').splitlines():
+                        if line.startswith('QQFO_P831VerifyActionFixture '):
+                            fixture_results.append(json.loads(line.split(' ', 1)[1]))
                         if line.strip() == 'QQFO_P81ProbeAction {"success":true,"status":"echo","data":97}':
                             action_echo = True
                         if line.startswith('QQFO_P81Controller '):
@@ -74,15 +78,21 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
                     assert controller_info, 'Remote Controller information missing'
                     assert all(name in unbound for name in P82_RECOS), unbound
                     assert map_feedback, 'MFA-readable map result missing'
+                    statuses = [item['status'] for item in fixture_results]
+                    assert statuses == ['fixture_completed'] * 116 + ['fixture_timeout', 'fixture_cancelled', 'fixture_completed'], statuses
+                    assert [item['data']['verifiedResult'] for item in fixture_results] == [42] * 116 + [None, None, 42]
+                    assert len({item['data']['requestId'] for item in fixture_results}) == 119
             except subprocess.TimeoutExpired:
                 host.kill()
                 host.wait()
                 raise
-            finally:
-                host.stdout.close()
 
         stack.callback(stop_host)
-        assert host.stdout.readline().strip() == ('P81_READY' if p81 else 'READY'), 'Agent did not become ready'
+        deadline = time.monotonic() + 5
+        ready = 'P81_READY' if p81 else 'READY'
+        while ready not in host_log.read_text(encoding='utf-8', errors='replace').splitlines():
+            assert host.poll() is None and time.monotonic() < deadline, 'Agent did not become ready'
+            time.sleep(0.02)
         if p81:
             list_names = bind(framework, 'MaaResourceGetNodeData', flag, ptr, c.c_char_p, ptr)
             spec = Path(__file__).resolve().parents[1] / 'QQFO/P81Resources/interface.json'
@@ -114,9 +124,11 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
         assert bind(framework, 'MaaTaskerBindResource', flag, ptr, ptr)(tasker, resource)
         assert bind(framework, 'MaaTaskerBindController', flag, ptr, ptr)(tasker, controller)
 
-        def run(entry, expected, detail_expected=None):
+        def run(entry, expected, detail_expected=None, expected_status=3000):
             task = bind(framework, 'MaaTaskerPostTask', job, ptr, c.c_char_p, c.c_char_p)(tasker, entry, b'{}')
-            assert bind(framework, 'MaaTaskerWait', status, ptr, job)(tasker, task) == 3000, (scenario, entry)
+            assert bind(framework, 'MaaTaskerWait', status, ptr, job)(tasker, task) == expected_status, (scenario, entry)
+            if expected is None:
+                return
             get_node = bind(framework, 'MaaTaskerGetLatestNode', flag, ptr, c.c_char_p, c.POINTER(job))
             node = job()
             assert get_node(tasker, expected, c.byref(node)) and node.value, (scenario, expected)
@@ -128,7 +140,7 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
                     tasker, reco.value, None, None, None, None, detail, None, None)
                 assert json.loads(read_buffer(detail))['best']['detail'] == detail_expected, read_buffer(detail)
 
-        def stop_task(entry):
+        def stop_task(entry, observation_delay=0):
             post = bind(framework, 'MaaTaskerPostTask', job, ptr, c.c_char_p, c.c_char_p)
             running = bind(framework, 'MaaTaskerRunning', flag, ptr)
             wait = bind(framework, 'MaaTaskerWait', status, ptr, job)
@@ -137,6 +149,8 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
             while not running(tasker) and time.monotonic() < deadline:
                 time.sleep(0.01)
             assert running(tasker)
+            if observation_delay:
+                time.sleep(observation_delay)
             stop = bind(framework, 'MaaTaskerPostStop', job, ptr)(tasker)
             assert stop and wait(tasker, stop) == 3000
             wait(tasker, task)
@@ -199,6 +213,10 @@ def p81_smoke(runtime, agent):
         'ControllerInfo': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Controller', 'pre_delay': 0, 'post_delay': 0},
         'Measure': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Timing', 'pre_delay': 0, 'post_delay': 0},
         'UnboundFallback': {'pre_delay': 0, 'post_delay': 0},
+        'FixtureTimeout': {'action': 'Custom', 'custom_action': 'QQFO_P831VerifyActionFixture',
+                           'custom_action_param': {'delay_ms': 100, 'timeout_ms': 20}, 'pre_delay': 0},
+        'FixtureStop': {'action': 'Custom', 'custom_action': 'QQFO_P831VerifyActionFixture',
+                        'custom_action_param': {'delay_ms': 2000, 'timeout_ms': 4000}, 'pre_delay': 0},
     })
     for node in perception:
         raw_node = f'Raw_{node}'
@@ -233,6 +251,27 @@ def p81_smoke(runtime, agent):
             percentiles = ' '.join(f'p{p}={values[math.ceil(p / 100 * len(values)) - 1]:.3f}' for p in (50, 95, 99))
             print(f'PERF Maa_empty_Custom_task us cold={cold:.3f} n={len(values)} {percentiles} max={values[-1]:.3f}')
             stop(b'StopMe')
+            def measure_fixture():
+                begun = time.perf_counter_ns()
+                run(b'Test_P831_ActionFixture', b'Test_P831_ActionFixture')
+                return (time.perf_counter_ns() - begun) / 1000
+
+            first = measure_fixture()
+            for _ in range(15):
+                measure_fixture()
+            steady = sorted(measure_fixture() for _ in range(100))
+            print(f'PERF P831_fixture_Maa_task_us first={first:.3f} n=100 p50={steady[49]:.3f} '
+                  f'p95={steady[94]:.3f} p99={steady[98]:.3f} max={steady[-1]:.3f}')
+            run(b'FixtureTimeout', None, expected_status=4000)
+            stop(b'FixtureStop', observation_delay=0.35)
+            run(b'Test_P831_ActionFixture', b'Test_P831_ActionFixture')
+    fixture_children = [subprocess.Popen([str(agent), '--action-fixture', json.dumps({'left': left, 'right': 4})],
+                                         stdout=subprocess.PIPE, text=True, encoding='utf-8') for left in (7, 17)]
+    receipts = [json.loads(child.communicate(timeout=5)[0])['data'] for child in fixture_children]
+    assert all(child.returncode == 0 for child in fixture_children)
+    assert [receipt['verifiedResult'] for receipt in receipts] == [11, 21]
+    assert len({receipt['agentPid'] for receipt in receipts}) == 2
+    print('PASS: P8.3.1 fixed arithmetic, repeated Maa requests, timeout, task stop and process isolation')
     print('OFFLINE_PASS: C# Agent IPC, JSON recognition and action, and Maa task stop')
 
 

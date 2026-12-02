@@ -37,6 +37,9 @@ internal static class Feedback
             "dialogue_target_unverified" => "无法确认对话目标",
             "dialogue_cache_unverified" => "已读取任务缓存；当前对话选项未读取",
             "dialogue_context_unavailable" => "当前没有可核对的普通对话上下文",
+            "fixture_completed" => $"自有进程读回结果 {Value(data, "verifiedResult")}，请求 {Value(data, "requestId")}",
+            "fixture_timeout" => "自有进程测试超时",
+            "fixture_cancelled" => "自有进程测试已取消",
             "matched" or "queried" or "target_found" or "discovered" or "scanned" => "查询完成",
             _ => $"{(outcome.Success ? "完成" : "未完成")}（{outcome.Status}）"
         };

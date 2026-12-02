@@ -1,7 +1,7 @@
 {
   "interface_version": 2,
-  "name": "MaaQQFO P8.3 只读预览",
-  "version": "0.3.0",
+  "name": "MaaQQFO P8.3.1 专项测试",
+  "version": "0.3.1",
   "controller": [
     {
       "name": "QQ幻想 Windows 窗口",
@@ -50,7 +50,8 @@
     {"name": "R15 网格可达性", "entry": "Test_R15_CheckReachable", "option": ["R15_filter"]},
     {"name": "R31 命令状态", "entry": "Test_R31_CheckCommandState", "option": ["R31_filter"]},
     {"name": "R16 对话状态", "entry": "Test_R16_CheckDialogue", "option": ["R16_filter"]},
-    {"name": "R17 任务缓存诊断", "entry": "Test_R17_FindDialogueOption", "option": ["R17_filter"]}
+    {"name": "R17 任务缓存诊断", "entry": "Test_R17_FindDialogueOption", "option": ["R17_filter"]},
+    {"name": "P8.3.1 自有进程 Action 测试", "entry": "Test_P831_ActionFixture"}
   ],
   "option": {
     "character_keyword": {

@@ -1,5 +1,7 @@
 # MaaQQFO handoff
 
+P8.3.1：固定 Action 的读回、超时、MAA 停止及恢复已验证。使用 `Test_P831_ActionFixture` 复跑。R17 及 A08 等待后续专项调查。[P8.3.1 证据和复现步骤](../validation/P831_ACTION_TEST.md)
+
 P8.3 只读预览保留 P8.2 基线。R16 实机已完成普通对话开关。R17 任务缓存与界面不一致，守城天神截图上 MaaFramework OCR 成功返回八行。验证窗口定位、截图坐标与对话上下文联动后再验收当前选项。六项业务 Action 与综合 Pipeline 仍阻塞。[P8.3 验收记录](../validation/P83_ACCEPTANCE.md)
 
 P8.2 双开实测已读取两个角色并留下十二项只读样本。0.2.1 反馈与一次查询修复已通过自动回归。实机结论、未覆盖范围和证据索引见 [阶段验收报告](../validation/P82_ACCEPTANCE.md)。
