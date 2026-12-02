@@ -50,7 +50,7 @@
     {"name": "R15 网格可达性", "entry": "Test_R15_CheckReachable", "option": ["R15_filter"]},
     {"name": "R31 命令状态", "entry": "Test_R31_CheckCommandState", "option": ["R31_filter"]},
     {"name": "R16 对话状态", "entry": "Test_R16_CheckDialogue", "option": ["R16_filter"]},
-    {"name": "R17 对话缓存诊断", "entry": "Test_R17_FindDialogueOption", "option": ["R17_filter"]}
+    {"name": "R17 任务缓存诊断", "entry": "Test_R17_FindDialogueOption", "option": ["R17_filter"]}
   ],
   "option": {
     "character_keyword": {

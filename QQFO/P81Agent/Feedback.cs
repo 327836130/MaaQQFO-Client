@@ -35,7 +35,7 @@ internal static class Feedback
             "dialogue_shop" => "商店模式，目标 NPC 有效",
             "dialogue_mode_unknown" => "对话模式未知，请查看原值",
             "dialogue_target_unverified" => "无法确认对话目标",
-            "dialogue_cache_unverified" => "已读取候选缓存，当前选项尚未确认",
+            "dialogue_cache_unverified" => "已读取任务缓存；当前对话选项未读取",
             "dialogue_context_unavailable" => "当前没有可核对的普通对话上下文",
             "matched" or "queried" or "target_found" or "discovered" or "scanned" => "查询完成",
             _ => $"{(outcome.Success ? "完成" : "未完成")}（{outcome.Status}）"
@@ -62,7 +62,7 @@ internal static class Feedback
         if (Value(result, "cachedCount") is { } cached) parts.Add($"缓存条数 {cached}");
         var candidates = Field(result, "unverifiedCandidates");
         if (candidates.ValueKind == JsonValueKind.Array && candidates.GetArrayLength() > 0)
-            parts.Add("候选 " + string.Join("、", candidates.EnumerateArray().Select(row =>
+            parts.Add("任务缓存条目 " + string.Join("、", candidates.EnumerateArray().Select(row =>
                 $"{Value(row, "text")}（键 {Value(row, "optionKeyRaw")}）")));
         return string.Join("；", parts).Replace('\n', ' ').Replace('\r', ' ');
     }
