@@ -77,3 +77,5 @@ A7 [recognition Agent](STAGE_A7_REVIEW.md) passed six offline recognitions throu
 P6.12 [自有窗口](P612_OWNED_FIXTURE.md) 已通过本地 Maa Win32 Controller、周期线程、同窗并发拒绝及双窗口隔离测试。真实 QQ幻想原线程执行未验证。
 
 P6.12-C [专项验收记录](P612_CODECAVE_FIXTURE.md) 为 `NOT_VERIFIED`。已复验 `131dfba` 的自有窗口和 Agent 基线。缺少 Code Cave 安装、原线程执行及恢复证据。
+
+P6.12 [本地 x86 和 PE32 验证](P612_X86_LOCAL_ANALYSIS.md) 覆盖字节数组编解码、磁盘文件校验、进程内 ABI 测试和 Maa 移动诊断。P6.12-C 专项状态继续为 `NOT_VERIFIED`。

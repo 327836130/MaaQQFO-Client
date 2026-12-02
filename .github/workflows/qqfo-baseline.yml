@@ -70,6 +70,12 @@ jobs:
         shell: pwsh
         run: |
           ./tools/build_p81.ps1
+          & artifacts/p81-preview/MoveToFixture.exe --abi-test | Tee-Object artifacts/p612-abi.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet artifacts/p81-preview/x86-analysis/X86AnalysisSmoke.dll test artifacts/p81-preview/MoveToFixture.exe | Tee-Object artifacts/p612-static.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet artifacts/p81-preview/x86-analysis/X86AnalysisSmoke.dll verify artifacts/p81-preview/MoveToFixture.exe artifacts/p81-preview/fixture-config/pe32-target.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & artifacts/p81-preview/p81-agent/QQFO.P81Agent.exe --core-smoke | Tee-Object artifacts/p81-core.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & artifacts/p81-preview/p81-agent/QQFO.P81Agent.exe --memory-smoke | Tee-Object artifacts/p81-memory.log
@@ -98,6 +104,6 @@ jobs:
             **/TestResults/*.trx
             artifacts/build-provenance.json
             artifacts/p81-*.log
-            artifacts/p612-movement.log
+            artifacts/p612-*.log
             artifacts/a5-workspace-*/stdout.log
             artifacts/a5-workspace-*/stderr.log

@@ -57,6 +57,7 @@ def receipts(output, pid, thread):
     for value in values:
         data = value['data']
         assert data['pid'] == pid, value
+        assert data['executor'] == 'owned_window', value
         assert data['final']['executionThread'] == thread, value
     assert len({value['data']['requestId'] for value in values}) == len(values)
     return values
@@ -93,6 +94,9 @@ def observe(framework, agent, runtime, first, second):
         'fixture_arrived', 'fixture_arrived', 'fixture_already_at_target', 'fixture_timeout',
         'fixture_cancelled', 'fixture_arrived'], primary
     assert [v['data']['final']['requests'] for v in primary] == [1, 2, 2, 3, 4, 5], primary
+    assert [v['data']['outcome'] for v in primary] == [
+        'Completed', 'Completed', 'Completed', 'TimedOut', 'Cancelled', 'Completed'], primary
+    assert primary[0]['data']['phase'] == 'Returned' and primary[2]['data']['phase'] == 'Validated', primary
     assert primary[0]['data']['observedIntermediate'], primary
     assert primary[0]['data']['start'] == {'x': 80, 'y': 90}, primary
     assert primary[0]['data']['final']['position'] == {'x': 200, 'y': 90}, primary

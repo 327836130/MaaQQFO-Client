@@ -47,7 +47,7 @@ internal static class Program
                     try
                     {
                         var json = args[0] == "--move-fixture-file" ? File.ReadAllText(move) : move;
-                        receipt = MoveToFixture.Run(fixtureWindow, json, () => cancel.IsCancellationRequested);
+                        receipt = MoveAction.Run(new OwnedFixtureExecutor(fixtureWindow), json, () => cancel.IsCancellationRequested);
                     }
                     catch (Exception error) when (args[0] == "--move-fixture-file" &&
                         error is (IOException or UnauthorizedAccessException))
@@ -93,7 +93,7 @@ internal static class Program
             var server = MaaAgentServer.Current.WithIdentifier(identifier);
             foreach (var name in new[] { "QQFO_FindClients", "QQFO_FindCharacters", "QQFO_CheckBinding", "QQFO_GameReady", "QQFO_P81Probe", "QQFO_P81Timing", "QQFO_P81Controller" }.Concat(CharacterReader.PerceptionNames))
                 server.Register(name, new Recognition(session));
-            foreach (var name in new[] { "QQFO_SelectCharacter", "QQFO_BindCharacter", "QQFO_UnbindCharacter", "QQFO_P81ProbeAction", ActionFixture.Name, MoveToFixture.Name, "QQFO_MoveTo" })
+            foreach (var name in new[] { "QQFO_SelectCharacter", "QQFO_BindCharacter", "QQFO_UnbindCharacter", "QQFO_P81ProbeAction", ActionFixture.Name, MoveAction.FixtureName, "QQFO_MoveTo" })
                 server.Register(name, new AgentAction(session));
             server.StartUp();
             Console.WriteLine("P81_READY");
@@ -294,7 +294,8 @@ internal sealed class AgentAction(AbilitySession session) : IMaaCustomAction
                 "QQFO_UnbindCharacter" => session.Unbind(),
                 "QQFO_P81ProbeAction" => Adapter.Probe(args.ActionParam),
                 ActionFixture.Name => ActionFixture.Run(args.ActionParam, () => MaaCallbackAccess.Stopping(context)),
-                MoveToFixture.Name => MoveToFixture.Run(Adapter.ControllerWindow(context), args.ActionParam, () => MaaCallbackAccess.Stopping(context)),
+                MoveAction.FixtureName => MoveAction.Run(new OwnedFixtureExecutor(Adapter.ControllerWindow(context)),
+                    args.ActionParam, () => MaaCallbackAccess.Stopping(context)),
                 "QQFO_MoveTo" => new(false, "executor_unavailable"),
                 _ => new AbilityResult(false, "unknown_ability")
             };

@@ -91,3 +91,5 @@ A6 added a runtime C1 qualification probe. Synthetic checks passed. A responding
 A7 C++ Agent registered six recognition names and passed native MaaFramework 5.14.3 branch, miss and session-isolation checks with offline snapshots.
 
 P6.12 自有 PE32 窗口已实现周期线程请求、相对和绝对移动、取消、超时及独立配置文件入口。真实 Maa 原生 Win32 Controller 自动验证通过，历史 Agent 回归通过。
+
+P6.12 已验证本地字节编解码、PE32 静态解析、SHA-256 配置校验和自有程序内 `cdecl`、`stdcall`。Maa 移动已接入 `IMoveExecutor` 并通过协议回归。

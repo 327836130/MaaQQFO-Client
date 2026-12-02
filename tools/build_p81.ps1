@@ -39,7 +39,11 @@ $agent = Join-Path $package.FullName 'p81-agent'
 & $Dotnet publish "$root/QQFO/P81Agent/P81Agent.csproj" -c Release -r win-x64 --self-contained true "-p:MemoryDllPath=$memoryBuild/Memory.dll" -o $agent
 if ($LASTEXITCODE -ne 0) { throw "P8.1 publish exited $LASTEXITCODE" }
 
-$excluded = @('agent', 'appsettings.json', 'backup', 'config', 'debug', 'interface.json', 'interface.jsonc', 'MoveToFixture.exe', 'MoveToFixture.pdb',
+$analysis = Join-Path $package.FullName 'x86-analysis'
+& $Dotnet publish "$root/QQFO/Tests/X86AnalysisSmoke/X86AnalysisSmoke.csproj" -c Release -p:RestoreLockedMode=true -o $analysis
+if ($LASTEXITCODE -ne 0) { throw "x86 analysis publish exited $LASTEXITCODE" }
+
+$excluded = @('agent', 'appsettings.json', 'backup', 'config', 'debug', 'interface.json', 'interface.jsonc', 'MoveToFixture.exe', 'MoveToFixture.pdb', 'x86-analysis', 'fixture-config',
     'logs', 'p81-agent', 'p81-provenance.json', 'p81-resource', 'resource', 'temp')
 Get-ChildItem -LiteralPath $desktop | Where-Object { $_.Name -notin $excluded } | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $package.FullName -Recurse
@@ -53,6 +57,10 @@ Copy-Item -LiteralPath 'docs/validation/P831_ACTION_TEST.md' -Destination $packa
 Copy-Item -LiteralPath 'docs/validation/P612_OWNED_FIXTURE.md','artifacts/p832-native/MoveToFixture.exe','artifacts/p832-native/MoveToFixture.pdb' -Destination $package.FullName
 $fixtureConfig = New-Item -ItemType Directory -Path (Join-Path $package.FullName 'fixture-config')
 Copy-Item -LiteralPath 'QQFO/MoveToFixture/absolute.json','QQFO/MoveToFixture/relative.json' -Destination $fixtureConfig.FullName
+$profile = & $Dotnet (Join-Path $analysis 'X86AnalysisSmoke.dll') profile (Join-Path $package.FullName 'MoveToFixture.exe')
+if ($LASTEXITCODE -ne 0) { throw "PE32 fixture profile generation exited $LASTEXITCODE" }
+$profile | Set-Content -LiteralPath (Join-Path $fixtureConfig.FullName 'pe32-target.json') -Encoding utf8
+Copy-Item -LiteralPath 'docs/validation/P612_X86_LOCAL_ANALYSIS.md' -Destination $package.FullName
 $resources = New-Item -ItemType Directory -Path (Join-Path $package.FullName 'p81-resource')
 Copy-Item -LiteralPath 'QQFO/P81Resources/pipeline' -Destination $resources.FullName -Recurse
 Copy-Item -LiteralPath (Join-Path $source 'LICENSE') -Destination (Join-Path $agent 'Memory.LICENSE.txt')

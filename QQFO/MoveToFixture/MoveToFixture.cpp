@@ -143,8 +143,11 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
 }
 }
 
+int run_abi_experiment();
+
 int wmain(int argc, wchar_t** argv) {
     static_assert(sizeof(void*) == 4, "This fixture must be built as x86");
+    if (argc == 2 && wcscmp(argv[1], L"--abi-test") == 0) return run_abi_experiment();
     if (argc == 2 && wcscmp(argv[1], L"--self-test") == 0) {
         Role r;
         if (!submit(r, 100, 98, L"self-test") || r.x != 80 || submit(r, 999, 999, L"busy")) return 1;

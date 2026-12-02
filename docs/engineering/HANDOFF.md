@@ -70,3 +70,5 @@ A6 runtime signature probe built and passed offline regressions. `state.exe --qu
 A7 Agent offline entry and three Pipeline branches pass via `tools/verify_recognition_agent.cmd` and `tools/verify_recognition_agent.py`. See `docs/validation/STAGE_A7_REVIEW.md` for parameters, details and requirements for the live source.
 
 P6.12 恢复检查点：使用 tools/build_p81.ps1 打包，再运行 python tools/verify_owned_movement.py <包目录>。自有窗口图形界面实测步骤见 docs/validation/P612_OWNED_FIXTURE.md。
+
+P6.12 本地工具与验证命令见 [x86 和 PE32 验证](../validation/P612_X86_LOCAL_ANALYSIS.md)。打包脚本将从当前自有窗口生成静态配置。P6.12-C 保持 `NOT_VERIFIED`。
