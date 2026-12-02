@@ -180,7 +180,7 @@ def verify_first_dialog(agent):
 
 P82_RECOS = {'QQFO_CheckMap', 'QQFO_CheckPosition', 'QQFO_CheckAttribute', 'QQFO_CheckMoving', 'QQFO_CheckActionState',
              'QQFO_CheckTarget', 'QQFO_FindMonster', 'QQFO_FindNPC', 'QQFO_FindPlayer', 'QQFO_FindGroundItem',
-             'QQFO_CheckReachable', 'QQFO_CheckCommandState'}
+             'QQFO_CheckReachable', 'QQFO_CheckCommandState', 'QQFO_CheckDialogue', 'QQFO_FindDialogueOption'}
 
 
 def p81_smoke(runtime, agent):
@@ -217,7 +217,8 @@ def p81_smoke(runtime, agent):
             run(b'Test_A03_UnbindCharacter', b'Test_A03_UnbindCharacter')
             for node in perception:
                 run(f'Exercise_{node}'.encode(), b'UnboundFallback')
-            for node in (b'Test_R05_CheckMap', b'Test_R11_FindMonster', b'Test_R14_FindGroundItem'):
+            for node in (b'Test_R05_CheckMap', b'Test_R11_FindMonster', b'Test_R14_FindGroundItem',
+                         b'Test_R16_CheckDialogue', b'Test_R17_FindDialogueOption'):
                 run(node, node, {'success': False, 'status': 'unbound', 'data': None})
 
             def measure():

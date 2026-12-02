@@ -28,5 +28,7 @@
   "Test_R13_FindPlayer": {"recognition":"Custom","custom_recognition":"QQFO_FindPlayer"},
   "Test_R14_FindGroundItem": {"recognition":"Custom","custom_recognition":"QQFO_FindGroundItem"},
   "Test_R15_CheckReachable": {"recognition":"Custom","custom_recognition":"QQFO_CheckReachable"},
-  "Test_R31_CheckCommandState": {"recognition":"Custom","custom_recognition":"QQFO_CheckCommandState"}
+  "Test_R31_CheckCommandState": {"recognition":"Custom","custom_recognition":"QQFO_CheckCommandState"},
+  "Test_R16_CheckDialogue": { "recognition": "Custom", "custom_recognition": "QQFO_CheckDialogue" },
+  "Test_R17_FindDialogueOption": { "recognition": "Custom", "custom_recognition": "QQFO_FindDialogueOption" }
 }

@@ -1,7 +1,7 @@
 {
   "interface_version": 2,
-  "name": "MaaQQFO P8.2",
-  "version": "0.2.1",
+  "name": "MaaQQFO P8.3 只读预览",
+  "version": "0.3.0",
   "controller": [
     {
       "name": "QQ幻想 Windows 窗口",
@@ -48,7 +48,9 @@
     {"name": "R13 其他玩家", "entry": "Test_R13_FindPlayer", "option": ["R13_filter"]},
     {"name": "R14 地面物品", "entry": "Test_R14_FindGroundItem", "option": ["R14_filter"]},
     {"name": "R15 网格可达性", "entry": "Test_R15_CheckReachable", "option": ["R15_filter"]},
-    {"name": "R31 命令状态", "entry": "Test_R31_CheckCommandState", "option": ["R31_filter"]}
+    {"name": "R31 命令状态", "entry": "Test_R31_CheckCommandState", "option": ["R31_filter"]},
+    {"name": "R16 对话状态", "entry": "Test_R16_CheckDialogue", "option": ["R16_filter"]},
+    {"name": "R17 对话缓存诊断", "entry": "Test_R17_FindDialogueOption", "option": ["R17_filter"]}
   ],
   "option": {
     "character_keyword": {
@@ -167,6 +169,23 @@
         {"name": "benchmark", "label": "记录读取性能", "default": "false", "pipeline_type": "bool"}
       ],
       "pipeline_override": {"Test_R31_CheckCommandState": {"custom_recognition_param": {"command_type": "{command_type}", "benchmark": "{benchmark}"}}}
+    },
+    "R16_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "kind", "label": "模式 closed、dialogue、shop 或 unknown", "default": " ", "pipeline_type": "string"},
+        {"name": "runtime_id", "label": "目标运行期 ID", "default": " ", "pipeline_type": "string"}
+      ],
+      "pipeline_override": {"Test_R16_CheckDialogue": {"custom_recognition_param": {"kind": "{kind}", "runtime_id": "{runtime_id}"}}}
+    },
+    "R17_filter": {
+      "type": "input",
+      "inputs": [
+        {"name": "text", "label": "候选完整文本", "default": " ", "pipeline_type": "string"},
+        {"name": "keyword", "label": "候选关键词", "default": " ", "pipeline_type": "string"},
+        {"name": "option_key", "label": "候选键原值（十进制）", "default": " ", "pipeline_type": "string"}
+      ],
+      "pipeline_override": {"Test_R17_FindDialogueOption": {"custom_recognition_param": {"text": "{text}", "keyword": "{keyword}", "option_key": "{option_key}"}}}
     },
     "R10_filter": {
       "type": "input",

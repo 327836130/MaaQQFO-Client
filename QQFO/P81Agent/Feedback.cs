@@ -30,6 +30,13 @@ internal static class Feedback
             "grid_reachable" => "客户端网格可达",
             "grid_unreachable" => "客户端网格不可达",
             "ready" => "角色已就绪",
+            "dialogue_closed" => "对话模式已关闭",
+            "dialogue_open" => "普通对话模式，目标 NPC 有效",
+            "dialogue_shop" => "商店模式，目标 NPC 有效",
+            "dialogue_mode_unknown" => "对话模式未知，请查看原值",
+            "dialogue_target_unverified" => "无法确认对话目标",
+            "dialogue_cache_unverified" => "已读取候选缓存，当前选项尚未确认",
+            "dialogue_context_unavailable" => "当前没有可核对的普通对话上下文",
             "matched" or "queried" or "target_found" or "discovered" or "scanned" => "查询完成",
             _ => $"{(outcome.Success ? "完成" : "未完成")}（{outcome.Status}）"
         };
@@ -48,6 +55,15 @@ internal static class Feedback
             parts.Add(Field(result, "moving").ValueKind switch { JsonValueKind.True => "正在移动", JsonValueKind.False => "未观测到移动", _ => "移动状态待确认" });
         if (Value(Field(result, "target"), "name") is { } target) parts.Add($"目标 {target}");
         if (Value(data, "sceneGeneration") is { } scene) parts.Add($"场景代次 {scene}");
+        var dialogue = Field(result, "dialogue");
+        if (dialogue.ValueKind == JsonValueKind.Undefined) dialogue = result;
+        if (Value(dialogue, "mode") is { } mode)
+            parts.Add($"模式原值 {mode}，目标 {Value(dialogue, "targetName") ?? Value(dialogue, "targetId")}（{Value(dialogue, "targetStatus")}）");
+        if (Value(result, "cachedCount") is { } cached) parts.Add($"缓存条数 {cached}");
+        var candidates = Field(result, "unverifiedCandidates");
+        if (candidates.ValueKind == JsonValueKind.Array && candidates.GetArrayLength() > 0)
+            parts.Add("候选 " + string.Join("、", candidates.EnumerateArray().Select(row =>
+                $"{Value(row, "text")}（键 {Value(row, "optionKeyRaw")}）")));
         return string.Join("；", parts).Replace('\n', ' ').Replace('\r', ' ');
     }
 

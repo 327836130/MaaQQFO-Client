@@ -1,5 +1,7 @@
 # Blockers and pending gates
 
+- P8.3 的注入型 Action 和综合 Pipeline 阻塞，R17 缓存须取得与当前界面选项的归属证据。R16 及 R17 诊断可独立实测。[P8.3 验收记录](../validation/P83_ACCEPTANCE.md)
+
 - P8.2 新增能力及配置组合等待授权实机。当前普通权限下游戏读取返回 Windows 错误 5，测试锁、自有内存与原生 Agent 通信已经跑通。
 
 - P8.1 普通环境读取实机返回错误 5。授权单开已完成冷启动初始化、解绑、停止和性能采样。仍需双开、错绑、重登、进程退出和多开性能实测。[实测说明](../validation/P81_MAA_TEST.md)

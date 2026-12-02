@@ -64,7 +64,7 @@ jobs:
           ./tools/verify_mpe_workspace.ps1 -Bridge $bridge
       - name: Archive validated Windows development build
         run: python tools/package_windows_baseline.py bin/AnyCPU/Release artifacts/baseline artifacts/build-provenance.json
-      - name: Package and verify C# Agent P8.2
+      - name: Package and verify C# Agent P8.3 read-only preview
         shell: pwsh
         run: |
           ./tools/build_p81.ps1
@@ -75,11 +75,11 @@ jobs:
           python tools/verify_recognition_agent.py artifacts/p81-preview/runtimes/win-x64/native artifacts/p81-preview/p81-agent/QQFO.P81Agent.exe --p81 | Tee-Object artifacts/p81-maa.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item artifacts/build-provenance.json artifacts/p81-preview/MaaQQFO-build-provenance.json
-          Compress-Archive -Path artifacts/p81-preview/* -DestinationPath artifacts/MaaQQFO-P8.2-win-x64.zip
+          Compress-Archive -Path artifacts/p81-preview/* -DestinationPath artifacts/MaaQQFO-P8.3-read-only-win-x64.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: p82-windows-x64-preview
-          path: artifacts/MaaQQFO-P8.2-win-x64.zip
+          name: p83-windows-x64-read-only-preview
+          path: artifacts/MaaQQFO-P8.3-read-only-win-x64.zip
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:

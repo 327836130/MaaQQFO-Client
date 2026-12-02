@@ -6,7 +6,8 @@ internal sealed partial class CharacterReader
 {
     internal static readonly string[] PerceptionNames = ["QQFO_CheckMap", "QQFO_CheckPosition", "QQFO_CheckAttribute",
         "QQFO_CheckMoving", "QQFO_CheckActionState", "QQFO_CheckTarget", "QQFO_FindMonster", "QQFO_FindNPC",
-        "QQFO_FindPlayer", "QQFO_FindGroundItem", "QQFO_CheckReachable", "QQFO_CheckCommandState"];
+        "QQFO_FindPlayer", "QQFO_FindGroundItem", "QQFO_CheckReachable", "QQFO_CheckCommandState",
+        "QQFO_CheckDialogue", "QQFO_FindDialogueOption"];
 
     internal sealed record WorldPoint(int X, int Y);
     private sealed record SceneMap(uint Manager, uint Resource, string Key, string Name, uint Width, uint Height,
@@ -43,6 +44,8 @@ internal sealed partial class CharacterReader
             "QQFO_CheckActionState" => CheckAction(role, query),
             "QQFO_CheckCommandState" => CheckCommands(role, query),
             "QQFO_CheckReachable" => CheckReachable(role, scene, query),
+            "QQFO_CheckDialogue" => CheckDialogue(role, query),
+            "QQFO_FindDialogueOption" => FindDialogueOption(role, query),
             _ => CheckEntities(role, scene, name, query)
         };
     }

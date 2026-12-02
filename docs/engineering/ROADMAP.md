@@ -1,5 +1,7 @@
 # Roadmap
 
+P8.3 只读预览 `VERIFY_PENDING`。R16 可验收，R17 提供缓存诊断。六项注入型 Action 和两个综合入口阻塞。[P8.3 验收记录](../validation/P83_ACCEPTANCE.md)
+
 P8.2 `VERIFY_PENDING`。已完成双开实机取证与阶段验收报告。当前保留同窗关键字初始化、0.2.1 实机反馈和未覆盖场景的待验证项。[阶段验收报告](../validation/P82_ACCEPTANCE.md)
 
 2026-12-01 P8.1 `VERIFY_PENDING`。C# Agent 首批七项能力和八个 MAA 入口已接入。用户实测单开初始化、解绑和停止已有通过记录。剩余实机验收包括双开、错绑、重登与性能。其余 62 项等待首批验收。

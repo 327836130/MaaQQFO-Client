@@ -1,5 +1,7 @@
 # Progress
 
+P8.3: added two dialogue recognition entries and verified their read-only paths with owned Memory.dll fixtures. See [P83_ACCEPTANCE.md](../validation/P83_ACCEPTANCE.md).
+
 2026-12-02 P8.2：已按只读识别口径整理双开实机验收报告，记录十二项实际返回及 0.2.1 修复的验证范围。[阶段验收报告](../validation/P82_ACCEPTANCE.md)
 
 P8.2: authorized read-only preview combines keyword binding, cross-process role leases and twelve perception entries. Native Agent initialization, contention/crash recovery and the twelve owned-memory reader checks passed. See [P82_MAA_TEST.md](../validation/P82_MAA_TEST.md).

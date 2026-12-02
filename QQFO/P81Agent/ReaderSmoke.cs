@@ -47,6 +47,8 @@ internal static class ReaderSmoke
             Entity(1, 12, "测试 NPC", 1, 0x1c3c58, 102);
             Entity(2, 13, "测试玩家", 0, 0x1c4220, 103);
             Entity(3, 14, "兔毛", 3, 0x1c3ce8, 4101);
+            Write(0x289e90, 12); Write(0x289e94, 1);
+            Write(0x219504, 1); Name(0x219506, "测试任务"); Write(0x219546, 229);
 
             const int queue = 0xe000, head = 0xe100, tail = 0xe200, nodes = 0xe300;
             Write(role + 0x27c0, Pointer(queue));
@@ -73,16 +75,37 @@ internal static class ReaderSmoke
                 ("FindPlayer", "{}", "matched"),
                 ("FindGroundItem", "{\"template_id\":4101}", "matched"),
                 ("CheckReachable", "{\"x\":100,\"y\":100}", "grid_reachable"),
-                ("CheckCommandState", "{\"command_type\":14}", "matched")
+                ("CheckCommandState", "{\"command_type\":14}", "matched"),
+                ("CheckDialogue", "{\"kind\":\"dialogue\",\"runtime_id\":12}", "dialogue_open"),
+                ("CheckDialogue", "{\"runtime_id\":13}", "no_match"),
+                ("FindDialogueOption", "{\"text\":\"测试任务\",\"option_key\":229}", "dialogue_cache_unverified")
             };
             foreach (var (ability, query, expected) in cases)
             {
                 var actual = reader.Sense(character, 1, $"QQFO_{ability}", query);
                 if (actual.Status != expected) throw new InvalidOperationException($"{ability}: {actual.Status}, expected {expected}");
+                if (ability == "FindDialogueOption")
+                {
+                    var data = System.Text.Json.JsonSerializer.SerializeToElement(actual.Data, Adapter.Json);
+                    if (actual.Success || data.GetProperty("currentOptions").GetArrayLength() != 0 ||
+                        data.GetProperty("unverifiedCandidates").GetArrayLength() != 1)
+                        throw new InvalidOperationException("Unverified cache candidate accepted as an option");
+                }
             }
             foreach (var (ability, query, _) in cases.DistinctBy(item => item.Ability))
                 CoreSmoke.Measure($"reader_fixture_{ability}", () => reader.Sense(character, 1, $"QQFO_{ability}", query));
-            Console.WriteLine("PASS: all twelve perception readers against owned Memory.dll fixture");
+            Write(0x289e94, 0);
+            var closed = reader.Sense(character, 1, "QQFO_CheckDialogue", "{\"kind\":\"dialogue\"}");
+            var stale = reader.Sense(character, 1, "QQFO_FindDialogueOption", "{}");
+            if (closed.Success || stale.Status != "dialogue_context_unavailable")
+                throw new InvalidOperationException("A residual target or cache was accepted after closing");
+            Write(0x289e94, 3);
+            if (reader.Sense(character, 1, "QQFO_CheckDialogue", "{}").Status != "dialogue_shop")
+                throw new InvalidOperationException("Shop mode was not recognized");
+            Write(0x289e94, 9);
+            if (reader.Sense(character, 1, "QQFO_CheckDialogue", "{}").Status != "dialogue_mode_unknown")
+                throw new InvalidOperationException("Unknown mode was not preserved");
+            Console.WriteLine("PASS: perception and dialogue readers against owned Memory.dll fixture");
         }
         finally { VirtualFree(memory, 0, 0x8000); }
     }
