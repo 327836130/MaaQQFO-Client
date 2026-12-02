@@ -1,5 +1,7 @@
 # Progress
 
+2026-12-02 P8.2：已按只读识别口径整理双开实机验收报告，记录十二项实际返回及 0.2.1 修复的验证范围。[阶段验收报告](../validation/P82_ACCEPTANCE.md)
+
 P8.2: authorized read-only preview combines keyword binding, cross-process role leases and twelve perception entries. Native Agent initialization, contention/crash recovery and the twelve owned-memory reader checks passed. See [P82_MAA_TEST.md](../validation/P82_MAA_TEST.md).
 
 2026-12-01 P8.1: published the x64 C# Agent and integrated all seven first-batch capabilities and eight test entries. Fixed the managed Controller getter using the official native callback API. The authorized single-client run completed initialization, A03 unbind and task stop. Dedicated test nodes collect R02/R03/R04 latency. Multi-client live validation remains pending. See [P81_MAA_TEST.md](../validation/P81_MAA_TEST.md).
