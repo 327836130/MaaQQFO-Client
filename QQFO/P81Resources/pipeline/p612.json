@@ -1,0 +1,16 @@
+{
+  "Test_P612_MoveRelative": {
+    "action": "Custom",
+    "custom_action": "QQFO_MoveToFixture",
+    "custom_action_param": {"mode": "relative", "coordinate_space": "world", "x": 120, "y": 0, "tolerance": 0, "timeout_ms": 3000},
+    "pre_delay": 0,
+    "post_delay": 0
+  },
+  "Test_P612_MoveAbsolute": {
+    "action": "Custom",
+    "custom_action": "QQFO_MoveToFixture",
+    "custom_action_param": {"mode": "absolute", "coordinate_space": "world", "x": 240, "y": 180, "tolerance": 0, "timeout_ms": 3000},
+    "pre_delay": 0,
+    "post_delay": 0
+  }
+}

@@ -1,13 +1,21 @@
 {
   "interface_version": 2,
-  "name": "MaaQQFO P8.3.1 专项测试",
-  "version": "0.3.1",
+  "name": "MaaQQFO P6.12 自有窗口测试",
+  "version": "0.3.2",
   "controller": [
     {
       "name": "QQ幻想 Windows 窗口",
       "type": "Win32",
       "win32": {
         "window_regex": ".*(QQ幻想|QQ Fantasy|MaaQQFO P8\\.1 测试窗口).*",
+        "screencap": "GDI"
+      }
+    },
+    {
+      "name": "MoveToFixture 自有窗口",
+      "type": "Win32",
+      "win32": {
+        "window_regex": "^MaaQQFO MoveToFixture x86$",
         "screencap": "GDI"
       }
     }
@@ -51,7 +59,9 @@
     {"name": "R31 命令状态", "entry": "Test_R31_CheckCommandState", "option": ["R31_filter"]},
     {"name": "R16 对话状态", "entry": "Test_R16_CheckDialogue", "option": ["R16_filter"]},
     {"name": "R17 任务缓存诊断", "entry": "Test_R17_FindDialogueOption", "option": ["R17_filter"]},
-    {"name": "P8.3.1 自有进程 Action 测试", "entry": "Test_P831_ActionFixture"}
+    {"name": "P8.3.1 自有进程 Action 测试", "entry": "Test_P831_ActionFixture"},
+    {"name": "自有窗口 相对移动 X+120", "entry": "Test_P612_MoveRelative"},
+    {"name": "自有窗口 绝对移动到 240,180", "entry": "Test_P612_MoveAbsolute"}
   ],
   "option": {
     "character_keyword": {

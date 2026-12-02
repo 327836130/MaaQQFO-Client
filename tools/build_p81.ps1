@@ -17,6 +17,8 @@ if (!(Test-Path -LiteralPath (Join-Path $desktop 'runtimes/win-x64/native/MaaAge
     throw 'The pinned Windows desktop build is required.'
 }
 if (Test-Path -LiteralPath $Output) { throw "Output already exists: $Output" }
+& cmd.exe /c tools\build_move_fixture.cmd
+if ($LASTEXITCODE -ne 0) { throw "x86 fixture build exited $LASTEXITCODE" }
 if (!(Test-Path -LiteralPath $zip)) {
     $download = @{ Uri = "https://codeload.github.com/erfg12/memory.dll/zip/$revision"; OutFile = $zip; TimeoutSec = 90 }
     if ($Proxy) { $download.Proxy = $Proxy }
@@ -37,7 +39,7 @@ $agent = Join-Path $package.FullName 'p81-agent'
 & $Dotnet publish "$root/QQFO/P81Agent/P81Agent.csproj" -c Release -r win-x64 --self-contained true "-p:MemoryDllPath=$memoryBuild/Memory.dll" -o $agent
 if ($LASTEXITCODE -ne 0) { throw "P8.1 publish exited $LASTEXITCODE" }
 
-$excluded = @('agent', 'appsettings.json', 'backup', 'config', 'debug', 'interface.json', 'interface.jsonc',
+$excluded = @('agent', 'appsettings.json', 'backup', 'config', 'debug', 'interface.json', 'interface.jsonc', 'MoveToFixture.exe', 'MoveToFixture.pdb',
     'logs', 'p81-agent', 'p81-provenance.json', 'p81-resource', 'resource', 'temp')
 Get-ChildItem -LiteralPath $desktop | Where-Object { $_.Name -notin $excluded } | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $package.FullName -Recurse
@@ -48,6 +50,9 @@ Copy-Item -LiteralPath 'docs/validation/P81_MAA_TEST.md' -Destination $package.F
 Copy-Item -LiteralPath 'docs/validation/P82_MAA_TEST.md' -Destination $package.FullName
 Copy-Item -LiteralPath 'docs/validation/P83_MAA_TEST.md','docs/validation/P83_ACCEPTANCE.md' -Destination $package.FullName
 Copy-Item -LiteralPath 'docs/validation/P831_ACTION_TEST.md' -Destination $package.FullName
+Copy-Item -LiteralPath 'docs/validation/P612_OWNED_FIXTURE.md','artifacts/p832-native/MoveToFixture.exe','artifacts/p832-native/MoveToFixture.pdb' -Destination $package.FullName
+$fixtureConfig = New-Item -ItemType Directory -Path (Join-Path $package.FullName 'fixture-config')
+Copy-Item -LiteralPath 'QQFO/MoveToFixture/absolute.json','QQFO/MoveToFixture/relative.json' -Destination $fixtureConfig.FullName
 $resources = New-Item -ItemType Directory -Path (Join-Path $package.FullName 'p81-resource')
 Copy-Item -LiteralPath 'QQFO/P81Resources/pipeline' -Destination $resources.FullName -Recurse
 Copy-Item -LiteralPath (Join-Path $source 'LICENSE') -Destination (Join-Path $agent 'Memory.LICENSE.txt')
@@ -58,6 +63,7 @@ Copy-Item -LiteralPath $zip -Destination (Join-Path $agent 'Memory.source.zip')
     memorySourceCommit = $revision
     memorySourceSha256 = $expected
     memoryDllSha256 = (Get-FileHash -LiteralPath (Join-Path $agent 'Memory.dll')).Hash
+    moveToFixtureSha256 = (Get-FileHash -LiteralPath (Join-Path $package.FullName 'MoveToFixture.exe')).Hash
     frameworkDllSha256 = (Get-FileHash -LiteralPath (Join-Path $desktop 'runtimes/win-x64/native/MaaFramework.dll')).Hash
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $package.FullName 'p81-provenance.json') -Encoding UTF8
 Write-Host $package.FullName

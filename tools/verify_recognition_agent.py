@@ -5,6 +5,7 @@ import ctypes as c
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,7 +17,7 @@ from native_smoke import bind
 
 
 @contextmanager
-def agent_session(framework, agent, runtime, scenario, p81=False):
+def agent_session(framework, agent, runtime, scenario, p81=False, window=None, check_log=None):
     ptr, flag, job, status = c.c_void_p, c.c_uint8, c.c_int64, c.c_int32
     client_api = c.CDLL(str(runtime / 'MaaAgentClient.dll'))
     make_resource = bind(framework, 'MaaResourceCreate', ptr)
@@ -48,7 +49,9 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
             host.stdin.close()
             try:
                 assert host.wait(timeout=5) == 0
-                if p81:
+                if check_log is not None:
+                    check_log(host_log.read_text(encoding='utf-8'))
+                elif p81:
                     action_echo = False
                     controller_info = False
                     unbound = set()
@@ -113,7 +116,11 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
         }
         for index, handler in handlers.items():
             callbacks[index] = c.cast(handler, ptr)
-        controller = bind(framework, 'MaaCustomControllerCreate', ptr, ptr, ptr)(callbacks, None)
+        if window is None:
+            controller = bind(framework, 'MaaCustomControllerCreate', ptr, ptr, ptr)(callbacks, None)
+        else:
+            u64 = c.c_uint64
+            controller = bind(framework, 'MaaWin32ControllerCreate', ptr, ptr, u64, u64, u64)(window, 1, 4, 4)
         assert controller
         stack.callback(bind(framework, 'MaaControllerDestroy', None, ptr), controller)
         connection = bind(framework, 'MaaControllerPostConnection', job, ptr)(controller)
@@ -140,7 +147,7 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
                     tasker, reco.value, None, None, None, None, detail, None, None)
                 assert json.loads(read_buffer(detail))['best']['detail'] == detail_expected, read_buffer(detail)
 
-        def stop_task(entry, observation_delay=0):
+        def stop_task(entry, observation_delay=0, while_running=None):
             post = bind(framework, 'MaaTaskerPostTask', job, ptr, c.c_char_p, c.c_char_p)
             running = bind(framework, 'MaaTaskerRunning', flag, ptr)
             wait = bind(framework, 'MaaTaskerWait', status, ptr, job)
@@ -151,6 +158,8 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
             assert running(tasker)
             if observation_delay:
                 time.sleep(observation_delay)
+            if while_running is not None:
+                while_running()
             stop = bind(framework, 'MaaTaskerPostStop', job, ptr)(tasker)
             assert stop and wait(tasker, stop) == 3000
             wait(tasker, task)
@@ -225,6 +234,7 @@ def p81_smoke(runtime, agent):
     pipeline = Path('bundle/pipeline')
     pipeline.mkdir(parents=True)
     (pipeline / 'p81.json').write_text(json.dumps(graph), encoding='utf-8')
+    shutil.copyfile(resources.with_name('p612.json'), pipeline / 'p612.json')
     with os.add_dll_directory(str(runtime)):
         framework = c.CDLL(str(runtime / 'MaaFramework.dll'))
         with agent_session(framework, agent, runtime, '', p81=True) as (run, stop):

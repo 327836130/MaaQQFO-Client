@@ -36,7 +36,10 @@ internal static class ClientDiscovery
         return clients.OrderBy(x => x.Pid).ThenBy(x => x.Hwnd).ToList();
     }
 
-    internal static bool TryRead(nint window, out ClientIdentity client)
+    internal static bool TryRead(nint window, out ClientIdentity client) =>
+        TryRead(window, out client, path => Path.GetFileName(path).Equals("qqfo.exe", StringComparison.OrdinalIgnoreCase));
+
+    internal static bool TryRead(nint window, out ClientIdentity client, Func<string, bool> acceptsImage)
     {
         client = null!;
         if (window == 0 || Native.GetWindowThreadProcessId(window, out var pid) == 0)
@@ -47,7 +50,7 @@ internal static class ClientDiscovery
         var image = new StringBuilder(32768);
         var length = image.Capacity;
         if (!Native.QueryFullProcessImageName(metadata, 0, image, ref length) ||
-            !Path.GetFileName(image.ToString()).Equals("qqfo.exe", StringComparison.OrdinalIgnoreCase))
+            !acceptsImage(image.ToString()))
             return false;
         var title = new StringBuilder(512);
         Native.GetWindowText(window, title, title.Capacity);

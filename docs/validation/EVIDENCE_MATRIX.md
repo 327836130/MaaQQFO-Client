@@ -73,3 +73,5 @@ A6 [named entity replay](STAGE_A6_REVIEW.md) decoded the archived NPC, monster a
 A6 [runtime qualification](STAGE_A6_REVIEW.md) passed the synthetic signature/status tests. Live file fingerprint matched the earlier audit and Windows denied the runtime read handle.
 
 A7 [recognition Agent](STAGE_A7_REVIEW.md) passed six offline recognitions through real Maa Agent IPC, including three native branches and isolated details.
+
+P6.12 [自有窗口](P612_OWNED_FIXTURE.md) 已通过本地 Maa Win32 Controller、周期线程、同窗并发拒绝及双窗口隔离测试。真实 QQ幻想原线程执行未验证。

@@ -35,6 +35,30 @@ internal static class Program
                 Console.WriteLine(JsonSerializer.Serialize(receipt, Adapter.Json));
                 return receipt.Success ? 0 : 1;
             }
+            if (args is [("--move-fixture" or "--move-fixture-file"), var fixtureHandle, var move] &&
+                long.TryParse(fixtureHandle, out var fixtureWindow))
+            {
+                using var cancel = new CancellationTokenSource();
+                ConsoleCancelEventHandler onCancel = (_, e) => { e.Cancel = true; cancel.Cancel(); };
+                Console.CancelKeyPress += onCancel;
+                try
+                {
+                    AbilityResult receipt;
+                    try
+                    {
+                        var json = args[0] == "--move-fixture-file" ? File.ReadAllText(move) : move;
+                        receipt = MoveToFixture.Run(fixtureWindow, json, () => cancel.IsCancellationRequested);
+                    }
+                    catch (Exception error) when (args[0] == "--move-fixture-file" &&
+                        error is (IOException or UnauthorizedAccessException))
+                    {
+                        receipt = new(false, "fixture_config_unreadable");
+                    }
+                    Console.WriteLine(JsonSerializer.Serialize(receipt, Adapter.Json));
+                    return receipt.Success ? 0 : 1;
+                }
+                finally { Console.CancelKeyPress -= onCancel; }
+            }
             if (args is ["--lease-fixture", var directory, var owner])
             {
                 var leases = new CharacterLease(directory);
@@ -69,7 +93,7 @@ internal static class Program
             var server = MaaAgentServer.Current.WithIdentifier(identifier);
             foreach (var name in new[] { "QQFO_FindClients", "QQFO_FindCharacters", "QQFO_CheckBinding", "QQFO_GameReady", "QQFO_P81Probe", "QQFO_P81Timing", "QQFO_P81Controller" }.Concat(CharacterReader.PerceptionNames))
                 server.Register(name, new Recognition(session));
-            foreach (var name in new[] { "QQFO_SelectCharacter", "QQFO_BindCharacter", "QQFO_UnbindCharacter", "QQFO_P81ProbeAction", ActionFixture.Name })
+            foreach (var name in new[] { "QQFO_SelectCharacter", "QQFO_BindCharacter", "QQFO_UnbindCharacter", "QQFO_P81ProbeAction", ActionFixture.Name, MoveToFixture.Name, "QQFO_MoveTo" })
                 server.Register(name, new AgentAction(session));
             server.StartUp();
             Console.WriteLine("P81_READY");
@@ -270,6 +294,8 @@ internal sealed class AgentAction(AbilitySession session) : IMaaCustomAction
                 "QQFO_UnbindCharacter" => session.Unbind(),
                 "QQFO_P81ProbeAction" => Adapter.Probe(args.ActionParam),
                 ActionFixture.Name => ActionFixture.Run(args.ActionParam, () => MaaCallbackAccess.Stopping(context)),
+                MoveToFixture.Name => MoveToFixture.Run(Adapter.ControllerWindow(context), args.ActionParam, () => MaaCallbackAccess.Stopping(context)),
+                "QQFO_MoveTo" => new(false, "executor_unavailable"),
                 _ => new AbilityResult(false, "unknown_ability")
             };
             Adapter.Report(args.ActionName, result);

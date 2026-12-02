@@ -13,3 +13,5 @@
 - A4 role name, map and stable ID need validated per-session state evidence. Window fallback and shared test entry points can proceed independently.
 - A5 upstream MPE v2.1.3 Win32 debugging constructs its own controller. Resource access passed independently; the shared QQFO controller and runtime compatibility need integration before live editor Click tests.
 - A6 live C1 qualification: basic QQ幻想 process metadata is readable and its file digest matched the early audit. Windows denies the read-only process handle with error 5. Live layout and scene verification remain open.
+
+P6.12 尚缺跨进程 Code Cave、指令改写与外部地址配置的实现与证据。正式 QQFO_MoveTo 返回 executor_unavailable。自有窗口可独立验收。

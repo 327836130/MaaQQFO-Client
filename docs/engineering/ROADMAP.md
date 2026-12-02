@@ -23,3 +23,5 @@ P8.2 `VERIFY_PENDING`。已完成双开实机取证与阶段验收报告。当�
 | A10 | NOT_STARTED | Buff/combat/fishing |
 | A11 | NOT_STARTED | Multi-instance recovery |
 | A12 | NOT_STARTED | Reproducible release, live acceptance and NuGet security gate |
+
+P6.12 专项：自有 x86 周期线程移动和 Maa 自动验证已通过。完整 Memory.dll 原线程执行框架未验收。见 [专项记录](../validation/P612_OWNED_FIXTURE.md)。

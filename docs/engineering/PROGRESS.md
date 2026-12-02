@@ -89,3 +89,5 @@ A6 recognized three evidenced C1/C2 entities from hash-verified archive bytes an
 A6 added a runtime C1 qualification probe. Synthetic checks passed. A responding QQ幻想 process matched the historical disk-image fingerprint, and Windows rejected the read-only process open with error 5.
 
 A7 C++ Agent registered six recognition names and passed native MaaFramework 5.14.3 branch, miss and session-isolation checks with offline snapshots.
+
+P6.12 自有 PE32 窗口已实现周期线程请求、相对和绝对移动、取消、超时及独立配置文件入口。真实 Maa 原生 Win32 Controller 自动验证通过，历史 Agent 回归通过。

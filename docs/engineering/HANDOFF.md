@@ -68,3 +68,5 @@ A6 named C1/C2 entity replay passes via `tools/extract_c2_entity_replay.py` and 
 A6 runtime signature probe built and passed offline regressions. `state.exe --qualify-client <pid>` returned access denied before any live reads. Follow the live blocker in `BLOCKERS.md`, and continue development against validated archives and owned fixtures.
 
 A7 Agent offline entry and three Pipeline branches pass via `tools/verify_recognition_agent.cmd` and `tools/verify_recognition_agent.py`. See `docs/validation/STAGE_A7_REVIEW.md` for parameters, details and requirements for the live source.
+
+P6.12 恢复检查点：使用 tools/build_p81.ps1 打包，再运行 python tools/verify_owned_movement.py <包目录>。自有窗口图形界面实测步骤见 docs/validation/P612_OWNED_FIXTURE.md。
