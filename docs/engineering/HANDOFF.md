@@ -1,6 +1,6 @@
 # MaaQQFO handoff
 
-P8.3 只读预览保留 P8.2 基线。按 [P8.3 实测步骤](../validation/P83_MAA_TEST.md) 核对 R16 对话模式、绑定目标，以及 R17 普通对话缓存候选。六项业务 Action 与综合 Pipeline 仍待解决。
+P8.3 只读预览保留 P8.2 基线。R16 实机已完成普通对话关闭、打开、再次关闭。R17 已验证缓存诊断和关闭保护，新证据需核对界面文本及当前选项归属。六项业务 Action 与综合 Pipeline 仍阻塞。[P8.3 验收记录](../validation/P83_ACCEPTANCE.md)
 
 P8.2 双开实测已读取两个角色并留下十二项只读样本。0.2.1 反馈与一次查询修复已通过自动回归。实机结论、未覆盖范围和证据索引见 [阶段验收报告](../validation/P82_ACCEPTANCE.md)。
 
