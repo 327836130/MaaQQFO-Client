@@ -4,7 +4,7 @@ namespace QQFO.P81;
 
 internal static class CharacterPicker
 {
-    internal static Character? Select(List<Character> characters, Func<List<Character>> scan, Func<bool> stopping)
+    internal static Character? Select(List<Character> characters, Func<List<Character>> scan, Func<bool> stopping, long? controllerHwnd)
     {
         Character? result = null;
         var picker = new Thread(() =>
@@ -46,7 +46,7 @@ internal static class CharacterPicker
                 {
                     var item = new ListViewItem([value.Name ?? "", value.RuntimeId?.ToString() ?? "",
                         value.Level?.ToString() ?? "", value.Map ?? "", value.Client.Pid.ToString(),
-                        $"0x{value.Client.Hwnd:X} {value.Client.Title}", value.Occupied ? $"已绑定 · {value.BindingConfiguration ?? "读取中"}" :
+                        $"{(value.Client.Hwnd == controllerHwnd ? "[MAA 当前窗口] " : "")}0x{value.Client.Hwnd:X} {value.Client.Title}", value.Occupied ? $"已绑定 · {value.BindingConfiguration ?? "读取中"}" :
                         value.CurrentBinding ? $"当前绑定 · {value.BindingConfiguration}" : value.Status]) { Tag = value };
                     if (value.Occupied) item.ForeColor = SystemColors.GrayText;
                     list.Items.Add(item);

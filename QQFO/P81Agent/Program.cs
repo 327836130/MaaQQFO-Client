@@ -142,6 +142,8 @@ internal static class Adapter
     {
         var json = JsonSerializer.Serialize(result, Json);
         Console.WriteLine($"{ability} {json}");
+        if (!ability.StartsWith("QQFO_P81", StringComparison.Ordinal))
+            Console.WriteLine($"info: {ability.Replace("QQFO_", "", StringComparison.Ordinal)}：{Feedback.Describe(result)}");
         return json;
     }
 
@@ -235,9 +237,12 @@ internal sealed class Recognition(AbilitySession session) : IMaaCustomRecognitio
             };
             var detail = Adapter.Report(args.RecognitionName, result);
             var detailWritten = results.Detail.TrySetValue(detail, false);
-            return result.Success && detailWritten && results.Box.TrySetValues(0, 0, 1, 1);
+            var reportOnly = CharacterReader.PerceptionNames.Contains(args.RecognitionName) &&
+                (args.NodeName.StartsWith("Test_R", StringComparison.Ordinal) ||
+                 args.NodeName is "P82_ObserveMovement" or "P82_CheckMovementAfter");
+            return (reportOnly || result.Success) && detailWritten && results.Box.TrySetValues(0, 0, 1, 1);
         }
-        catch (Exception e) { Console.Error.WriteLine(e); return false; }
+        catch (Exception e) { Console.Error.WriteLine(e); Console.WriteLine($"info: {args.RecognitionName}：读取失败（{e.GetType().Name}）"); return false; }
     }
 }
 
@@ -253,7 +258,7 @@ internal sealed class AgentAction(AbilitySession session) : IMaaCustomAction
             var result = args.ActionName switch
             {
                 "QQFO_SelectCharacter" => session.Select(characters => CharacterPicker.Select(characters, () => session.Choices(keyword),
-                    () => MaaCallbackAccess.Stopping(context)), keyword),
+                    () => MaaCallbackAccess.Stopping(context), Adapter.ControllerWindow(context)), keyword),
                 "QQFO_BindCharacter" => session.Bind(Adapter.ControllerWindow(context)),
                 "QQFO_UnbindCharacter" => session.Unbind(),
                 "QQFO_P81ProbeAction" => Adapter.Probe(args.ActionParam),
@@ -262,6 +267,6 @@ internal sealed class AgentAction(AbilitySession session) : IMaaCustomAction
             Adapter.Report(args.ActionName, result);
             return result.Success;
         }
-        catch (Exception e) { Console.Error.WriteLine(e); return false; }
+        catch (Exception e) { Console.Error.WriteLine(e); Console.WriteLine($"info: {args.ActionName}：执行失败（{e.GetType().Name}）"); return false; }
     }
 }

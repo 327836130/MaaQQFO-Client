@@ -51,6 +51,7 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
                     action_echo = False
                     controller_info = False
                     unbound = set()
+                    map_feedback = False
                     for line in host.stdout:
                         if line.strip() == 'QQFO_P81ProbeAction {"success":true,"status":"echo","data":97}':
                             action_echo = True
@@ -60,6 +61,8 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
                             controller_info = True
                         if line.startswith('QQFO_') and '"status":"unbound"' in line:
                             unbound.add(line.split(' ', 1)[0])
+                        if line.startswith('info: CheckMap：当前未绑定人物'):
+                            map_feedback = True
                         if line.startswith(('QQFO_FindClients ', 'QQFO_FindCharacters ')):
                             # Retain statuses without putting user process or character identities into CI logs.
                             name, result = line.split(' ', 1)
@@ -70,6 +73,7 @@ def agent_session(framework, agent, runtime, scenario, p81=False):
                     assert action_echo, 'Action JSON echo missing'
                     assert controller_info, 'Remote Controller information missing'
                     assert all(name in unbound for name in P82_RECOS), unbound
+                    assert map_feedback, 'MFA-readable map result missing'
             except subprocess.TimeoutExpired:
                 host.kill()
                 host.wait()
@@ -197,7 +201,9 @@ def p81_smoke(runtime, agent):
         'UnboundFallback': {'pre_delay': 0, 'post_delay': 0},
     })
     for node in perception:
-        graph[f'Exercise_{node}'] = {'pre_delay': 0, 'post_delay': 0, 'next': [node, 'UnboundFallback']}
+        raw_node = f'Raw_{node}'
+        graph[raw_node] = dict(graph[node], next=[])
+        graph[f'Exercise_{node}'] = {'pre_delay': 0, 'post_delay': 0, 'next': [raw_node, 'UnboundFallback']}
     pipeline = Path('bundle/pipeline')
     pipeline.mkdir(parents=True)
     (pipeline / 'p81.json').write_text(json.dumps(graph), encoding='utf-8')
@@ -211,6 +217,8 @@ def p81_smoke(runtime, agent):
             run(b'Test_A03_UnbindCharacter', b'Test_A03_UnbindCharacter')
             for node in perception:
                 run(f'Exercise_{node}'.encode(), b'UnboundFallback')
+            for node in (b'Test_R05_CheckMap', b'Test_R11_FindMonster', b'Test_R14_FindGroundItem'):
+                run(node, node, {'success': False, 'status': 'unbound', 'data': None})
 
             def measure():
                 start = time.perf_counter_ns()

@@ -1,5 +1,7 @@
 # MaaQQFO handoff
 
+P8.2 双开实测已读取两个角色。0.2.1 修正 MFA 不显示 Agent 反馈与独立空查询反复执行的问题。下一检查点为正确窗口的关键字初始化，以及地图、怪物和物品的可见结果。见 [实测及复测范围](../validation/P82_MAA_TEST.md)。
+
 P8.2：以 `d996e51` 保留 P8.1 基线。新包使用 `tools/build_p81.ps1` 构建，实测使用 [P82_MAA_TEST.md](../validation/P82_MAA_TEST.md)，更新后验收台账在 `outputs/p82/`。先验收双开占用与切图，再执行十二项只读感知实测。
 
 2026-12-01 P8.1：先读 [实测及性能记录](../validation/P81_MAA_TEST.md)。使用 `tools/build_p81.ps1` 发布包。单开冷启动初始化、解绑、停止和 R02/R03/R04 性能已记录。首次选角窗继承隐藏启动状态的问题已修复并加入回归。下一实机检查点是双开错绑、切换角色、会话失效和多开性能。验收 Excel 副本在 `outputs/p81/`，PR #1 保持 Draft。
