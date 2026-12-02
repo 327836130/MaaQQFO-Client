@@ -47,6 +47,8 @@ jobs:
           }
       - name: Test configuration and screenshot options
         run: dotnet test MFAAvalonia.Core.Tests/MFAAvalonia.Core.Tests.csproj -c Release --logger "trx;LogFileName=core.trx"
+      - name: Test Markdown HTML compatibility
+        run: dotnet test Markdown.Avalonia.Html.Tests/Markdown.Avalonia.Html.Tests.csproj -c Release --logger "trx;LogFileName=markdown-html.trx"
       - name: Check native game state snapshot isolation
         run: cmd /c tools\verify_game_state.cmd
       - name: Check C++ Agent recognition and Pipeline branches

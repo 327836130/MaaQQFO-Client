@@ -23,4 +23,4 @@ P6.12 的 Code Cave、指令编解码与外部地址配置没有实现。QQ幻�
 
 2026-12-02 使用 .NET SDK 10.0.402 构建了 C++ PE32 窗口和 C# Agent，运行 `python tools/verify_owned_movement.py <打包目录>`。Maa 5.14.3 实际调用结果覆盖相对和绝对移动、中间坐标、已在目标时不重复提交、同窗口并发拒绝、超时、Maa 停止、停止后新请求及双窗口隔离。两组执行线程 ID 均与各自窗口线程 ID 一致。独立入口验证了配置缺项、失效窗口拒绝和新进程连接。测试依据实际状态与计数断言，耗时随周期和 Windows 调度变化。
 
-既有 Agent 核心、Memory.dll 精确读取、P8.1–P8.3.1 的自动回归及桌面核心 27 项测试已通过。Release 解决方案构建成功，保留既有 NuGet 告警和 A12 发布门槛。两个 Maa 调用使用各自的原生 Tasker 和 Win32 Controller。MFAAvalonia 图形界面人工操作及窗口线程异常恢复仍待实测。
+既有 Agent 核心、Memory.dll 精确读取、P8.1–P8.3.1 的自动回归已通过。Release 解决方案构建成功，解决方案测试共通过 139 项，包括修复冷启动类型解析后通过的 Markdown HTML 112 项。保留既有 NuGet 告警和 A12 发布门槛。两个 Maa 调用使用各自的原生 Tasker 和 Win32 Controller。MFAAvalonia 图形界面人工操作及窗口线程异常恢复仍待实测。
