@@ -63,3 +63,20 @@ P6.11 历史报告记载的是用户离线环境下的 CE 实验。此次重新�
 本次扩展 `tools/verify_owned_movement.py`，在 SDK 10.0.404 的既有发布包实测负增量、零增量、越界、非法坐标类型和超时参数。零增量保持请求计数，负增量到达 `(120,160)`。原 Maa 双窗口、停止和重连回归同次通过。改变的文件仅为本记录和上述自动化脚本。
 
 用户可按 [自有窗口操作说明](P612_OWNED_FIXTURE.md) 使用既有发布包复测窗口路径。本次没有构建或分发含用户适配稿的包，正式 MoveTo 的会话接入和核心执行验收保持 `NOT_VERIFIED`。
+
+## 当前源码的外围核查（基线 `617e0a1`）
+
+- **既有发布包**：前节的 Maa 与窗口证据来自早期 SDK 10.0.404 发布包，本轮未复跑同类 Fixture 测试。
+- **当前源码构建**：在主工作区使用 SDK 10.0.404 重新构建 Release 解决方案，31 个警告、0 个错误。139 项现有解决方案测试通过。用固定源码归档重建 Memory.dll 后，单独构建 Release win-x64 P81Agent，0 个警告、0 个错误。日志在 `artifacts/p612c-source-617e0a1`。
+- **打包核查**：PowerShell 打包脚本解析通过，发布步骤指向同一个 SDK 项目。MSBuild 编译清单含 `P611Cave.cs`、`P611OfflineRun.cs`、`P611MoveExecutor.cs`。Agent 构建输出包含重新构建的 Memory.dll、Iced 1.21.0 和 Maa Binding 5.10.0。核对了依赖清单和复制后的 Memory.dll 哈希。本轮验证到编译输出及打包脚本静态检查，未生成或运行含 P611 的新发布 ZIP。
+- **实际功能**：正式 `QQFO_MoveTo` 保持 `NOT_VERIFIED`，尚无实际移动、到达或会话联动证据。
+
+| 位置 | 当前接口及待完成事项 |
+| --- | --- |
+| `QQFO/P81Agent/MoveExecutor.cs` | `MoveAction.Run` 当前接收 `x/y`、`mode`、`coordinate_space`、`tolerance` 和 `timeout_ms`，默认绝对 world 坐标。现有接口没有 `dx/dy` 别名。正式位移的参数语义和范围仍未启用，窗口参数保持原约定。 |
+| `QQFO/P81Agent/P611/P611MoveExecutor.cs` | `Execute` 签名符合 `IMoveExecutor`，其会话由调用端提供。`ConvertResult` 只有到达或已在目标位置才映射为完成，单独的 `NativeReturned` 映射为到达未确认。缺少独立观测时，`Final` 保持为空。 |
+| `QQFO/P81Agent/Program.cs`、`AbilitySession.cs` | `AgentAction.Run` 的正式动作分支仍返回 `executor_unavailable`。正式执行器与 Controller、绑定角色和任务停止链路尚未接通。跨进程执行接口本轮未集成。 |
+| `QQFO/P81Resources/interface.json`、Pipeline 资源 | 新增资源说明，标明正式 MoveTo 未启用、无可配置的正式移动参数。静态核对全部 27 个任务入口和选项引用。当前没有正式动作的 Pipeline 节点。 |
+| `QQFO/P81Agent/Feedback.cs` | 增加参数无效、执行器不可用、到达未确认、未就绪、忙、超时、取消及失败的中文反馈。现有机器可读状态码保持原值。 |
+
+两个受保护文件的 SHA-256 与上一节一致。本次仅修改界面说明、通用反馈及工程记录。

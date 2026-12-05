@@ -72,3 +72,5 @@ A7 Agent offline entry and three Pipeline branches pass via `tools/verify_recogn
 P6.12 恢复检查点：使用 tools/build_p81.ps1 打包，再运行 python tools/verify_owned_movement.py <包目录>。自有窗口图形界面实测步骤见 docs/validation/P612_OWNED_FIXTURE.md。
 
 P6.12 本地工具与验证命令见 [x86 和 PE32 验证](../validation/P612_X86_LOCAL_ANALYSIS.md)。打包脚本将从当前自有窗口生成静态配置。P6.12-C 保持 `NOT_VERIFIED`。
+
+P6.12-C 后续以当前源码 Release 构建及实际功能分别记录。617e0a1 的外围检查结果见 [P6.12-C 验收记录](../validation/P612_CODECAVE_FIXTURE.md)。正式动作仍返回 executor_unavailable，既有 Fixture 专项回归已结束。

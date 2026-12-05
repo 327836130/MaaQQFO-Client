@@ -2,6 +2,7 @@
   "interface_version": 2,
   "name": "MaaQQFO P6.12 自有窗口测试",
   "version": "0.3.2",
+  "description": "本资源包含既有识别及自有窗口任务。正式 MoveTo 尚未启用，当前没有可配置的正式移动参数。",
   "controller": [
     {
       "name": "QQ幻想 Windows 窗口",
