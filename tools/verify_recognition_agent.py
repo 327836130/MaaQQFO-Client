@@ -57,9 +57,12 @@ def agent_session(framework, agent, runtime, scenario, p81=False, window=None, c
                     unbound = set()
                     map_feedback = False
                     fixture_results = []
+                    move_results = []
                     for line in host_log.read_text(encoding='utf-8').splitlines():
                         if line.startswith('QQFO_P831VerifyActionFixture '):
                             fixture_results.append(json.loads(line.split(' ', 1)[1]))
+                        if line.startswith('QQFO_MoveTo '):
+                            move_results.append(json.loads(line.split(' ', 1)[1]))
                         if line.strip() == 'QQFO_P81ProbeAction {"success":true,"status":"echo","data":97}':
                             action_echo = True
                         if line.startswith('QQFO_P81Controller '):
@@ -85,6 +88,8 @@ def agent_session(framework, agent, runtime, scenario, p81=False, window=None, c
                     assert statuses == ['fixture_completed'] * 116 + ['fixture_timeout', 'fixture_cancelled', 'fixture_completed'], statuses
                     assert [item['data']['verifiedResult'] for item in fixture_results] == [42] * 116 + [None, None, 42]
                     assert len({item['data']['requestId'] for item in fixture_results}) == 119
+                    assert move_results == [{'success': False, 'status': 'executor_unavailable', 'data': None}], move_results
+                    print('PASS QQFO_MoveTo unavailable: Maa dispatch reached the Agent and returned failure')
             except subprocess.TimeoutExpired:
                 host.kill()
                 host.wait()
@@ -222,6 +227,8 @@ def p81_smoke(runtime, agent):
         'ControllerInfo': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Controller', 'pre_delay': 0, 'post_delay': 0},
         'Measure': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Timing', 'pre_delay': 0, 'post_delay': 0},
         'UnboundFallback': {'pre_delay': 0, 'post_delay': 0},
+        'MoveExecutorUnavailable': {'action': 'Custom', 'custom_action': 'QQFO_MoveTo',
+                                    'pre_delay': 0, 'post_delay': 0},
         'FixtureTimeout': {'action': 'Custom', 'custom_action': 'QQFO_P831VerifyActionFixture',
                            'custom_action_param': {'delay_ms': 100, 'timeout_ms': 20}, 'pre_delay': 0},
         'FixtureStop': {'action': 'Custom', 'custom_action': 'QQFO_P831VerifyActionFixture',
@@ -240,6 +247,7 @@ def p81_smoke(runtime, agent):
         with agent_session(framework, agent, runtime, '', p81=True) as (run, stop):
             run(b'Start', b'Probe', {'success': True, 'status': 'echo', 'data': 73})
             run(b'ControllerInfo', b'ControllerInfo')
+            run(b'MoveExecutorUnavailable', None, expected_status=4000)
             run(b'Test_R01_FindClients', b'Test_R01_FindClients')
             run(b'Test_R02_FindCharacters', b'Test_R02_FindCharacters')
             run(b'Test_A03_UnbindCharacter', b'Test_A03_UnbindCharacter')

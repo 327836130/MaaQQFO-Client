@@ -28,3 +28,23 @@ P6.11 历史报告记载的是用户离线环境下的 CE 实验。此次重新�
 本次未实现 `CodeCaveFixtureExecutor`、实验目标配置或安装、执行和恢复模块。没有产生 Cave 空闲计数、原生函数调用次数、调用线程一致性、寄存器恢复、堆栈平衡或原始字节恢复证据，也没有对应的 Maa 入口或专项发布包。用户无需提供其他目标地址或复测 QQ幻想。
 
 基于 `0eb053f` 的后续开发已独立验证磁盘文件分析和自有程序内 ABI。对应结果及范围见 [本地 x86 验证](P612_X86_LOCAL_ANALYSIS.md)。P6.12-C 继续为 `NOT_VERIFIED`。
+
+## MoveTo 集成检查点（2026-12-05）
+
+已核对用户提交的原文件 SHA-256，文件保留在原路径。
+
+| 输入 | SHA-256 |
+| --- | --- |
+| `P611Cave.cs` | `CDDF3C0203AC830F4C34E00EBC9DC374380579EBF50CE0203AF9EA635CD089FD` |
+| `P611OfflineRun.cs` | `7AA8B7776CC78141BE98967BBAA944BE451DA3FDA85DD251ECDE8AD6D9E6FEE8` |
+
+在 SDK `10.0.404` 构建的基线包上运行 `tools/verify_recognition_agent.py --p81`。新增的 `MoveExecutorUnavailable` 节点通过真实 MaaFramework Agent 连接调用现有 `QQFO_MoveTo` 注册入口，断言任务失败且 Agent 明确返回 `executor_unavailable`。原用例中的 Agent IPC、任务停止、占用恢复和 P8.3.1 同次回归通过。此节点仅由测试脚本生成。
+
+| 任务书条目 | 本次结果 |
+| --- | --- |
+| M01 | PASS，核对原文件摘要 |
+| M04、M05 | PARTIAL，确认现有入口被 Maa 调度并返回失败。正式参数和执行路径未验证 |
+| M08、M10、M11 | PARTIAL，已有 Agent 回归通过。正式 MoveTo 尚未接入，无法复验联动 |
+| M02、M03、M06、M07、M09、M12–M15 | NOT_VERIFIED，缺少新执行器、实际执行和交付证据 |
+
+跨进程代码写入和执行流改写未纳入 Agent。P6.12-C 保持 `NOT_VERIFIED`，当前无正式 MoveTo 离线实测入口。
