@@ -137,7 +137,25 @@ def main(package):
                                             str(package / 'fixture-config/absolute.json')],
                                            capture_output=True, text=True, timeout=5)
                 assert reconnect.returncode == 0 and json.loads(reconnect.stdout)['status'] == 'fixture_arrived'
+                for payload in (
+                    '{"x":1.5,"y":0}', '{"x":0,"y":0,"timeout_ms":0}',
+                    '{"x":0,"y":0,"coordinate_space":"screen"}',
+                ):
+                    rejected = command(agent, fresh[0], payload)
+                    assert rejected.returncode == 1 and json.loads(rejected.stdout)['status'] == 'invalid_parameter'
+                outside = command(agent, fresh[0], '{"mode":"relative","x":-1000,"y":0}')
+                assert outside.returncode == 1 and json.loads(outside.stdout)['status'] == 'fixture_out_of_bounds'
+                zero = command(agent, fresh[0], '{"mode":"relative","x":0,"y":0}')
+                zero_result = json.loads(zero.stdout)
+                assert zero.returncode == 0 and zero_result['status'] == 'fixture_already_at_target', zero_result
+                assert zero_result['data']['final']['requests'] == 1, zero_result
+                backwards = command(agent, fresh[0], '{"mode":"relative","x":-120,"y":-20}')
+                result = json.loads(backwards.stdout)
+                assert backwards.returncode == 0 and result['status'] == 'fixture_arrived', result
+                assert result['data']['final']['position'] == {'x': 120, 'y': 160}, result
+                assert result['data']['final']['requests'] == 2, result
             print('PASS P612 independent host: missing parameter, stale window rejection and new process connection')
+            print('PASS P612 owned window parameters: negative and zero delta, bounds and invalid inputs')
         finally:
             os.chdir(previous)
 

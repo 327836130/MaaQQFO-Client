@@ -48,3 +48,18 @@ P6.11 历史报告记载的是用户离线环境下的 CE 实验。此次重新�
 | M02、M03、M06、M07、M09、M12–M15 | NOT_VERIFIED，缺少新执行器、实际执行和交付证据 |
 
 跨进程代码写入和执行流改写未纳入 Agent。P6.12-C 保持 `NOT_VERIFIED`，当前无正式 MoveTo 离线实测入口。
+
+## 用户适配后的外围验证（2026-12-05）
+
+主工作区分支为 `phase/A0-inventory`，本次开始时检出 `be93701`。远端最新提交 `10481ea` 已在本地历史中。以下是主工作区未跟踪的受保护适配稿，开工和完成检查的 SHA-256 一致。
+
+| 文件 | 开工 SHA-256 | 完成 SHA-256 |
+| --- | --- | --- |
+| `QQFO/P81Agent/P611/P611Cave.cs` | `554C588B3EF8B6380FA71D111A1B9E097D6059CFCC76A0C52D9C2AD16A117183` | `554C588B3EF8B6380FA71D111A1B9E097D6059CFCC76A0C52D9C2AD16A117183` |
+| `QQFO/P81Agent/P611/P611OfflineRun.cs` | `68F62B1AF13480F767AD9C3BA24506CF380C22D7800FBCEB3C0C8FBD6DAE8C0F` | `68F62B1AF13480F767AD9C3BA24506CF380C22D7800FBCEB3C0C8FBD6DAE8C0F` |
+
+`P611MoveExecutor` 实现了 `IMoveExecutor.Execute` 的方法签名，并由调用方提供执行委托和会话。`Program.cs` 当前的 `QQFO_MoveTo` 分支仍返回 `executor_unavailable`，没有实际接入。方法签名核对无法证明角色绑定、会话归属和执行结果。
+
+本次扩展 `tools/verify_owned_movement.py`，在 SDK 10.0.404 的既有发布包实测负增量、零增量、越界、非法坐标类型和超时参数。零增量保持请求计数，负增量到达 `(120,160)`。原 Maa 双窗口、停止和重连回归同次通过。改变的文件仅为本记录和上述自动化脚本。
+
+用户可按 [自有窗口操作说明](P612_OWNED_FIXTURE.md) 使用既有发布包复测窗口路径。本次没有构建或分发含用户适配稿的包，正式 MoveTo 的会话接入和核心执行验收保持 `NOT_VERIFIED`。
