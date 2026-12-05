@@ -64,8 +64,102 @@ internal static class CoreSmoke
         Require(CharacterReader.Floor(-1, 40) == -1 && CharacterReader.Floor(80, 40) == 2, "signed display coordinates");
         Require(CharacterReader.Search([0, 0, 0, 0], 2, 2, new(0, 0), new(1, 1)) == true, "open navigation");
         Require(CharacterReader.Search([0, 0x20, 0x80, 0], 2, 2, new(0, 0), new(1, 1)) == false, "blocked corner");
+        VerifyActionLifetime();
         ReaderSmoke.Run();
         Console.WriteLine("PASS synthetic multi-client sessions, controller guard, cancellation, reload, exit and resource lifetime");
+    }
+
+    private static void VerifyActionLifetime()
+    {
+        ClientIdentity client = new(1234, 5678, 9, "test-role", "qqfo.exe", true);
+        Dictionary<int, Character> roles = new() { [client.Pid] = Role(client, 1) };
+        var directory = Directory.CreateTempSubdirectory("qqfo-action-lease-");
+        try
+        {
+            foreach (var invalidation in new[] { "unbind", "window", "identity", "dispose" })
+            {
+                roles[client.Pid] = Role(client, 1);
+                var alive = true;
+                var released = 0;
+                var leases = new CharacterLease(directory.FullName);
+                using var session = new AbilitySession(() => [client], _ => new Reader(roles, () => { }),
+                    _ => alive) { Leases = leases };
+                Require(session.Select(choices => choices.Single()).Success && session.Bind(client.Hwnd).Success,
+                    "bind action test session");
+                Require(session.RunAction(client.Hwnd + 1, false, () => false,
+                    _ => throw new InvalidOperationException("Unexpected action")).Status == "controller_window_mismatch",
+                    "validate action controller");
+                Require(session.RunAction(client.Hwnd, true, () => true,
+                    _ => throw new InvalidOperationException("Unexpected action")).Status == "action_cancelled",
+                    "skip pre-cancelled action");
+
+                Task<bool>? drain = null;
+                var result = session.RunAction(client.Hwnd, true, () => false, context =>
+                {
+                    Require(context.Character.Client == client && context.ControllerHwnd == client.Hwnd &&
+                        context.RoleGeneration > 0 && context.SceneGeneration > 0, "capture action binding");
+                    context.Own(new ActionResource(() => released++));
+                    Task.Run(() =>
+                    {
+                        switch (invalidation)
+                        {
+                            case "unbind": session.Unbind(); break;
+                            case "window":
+                                alive = false;
+                                Require(session.Check(client.Hwnd, false).Status == "binding_identity_changed", invalidation);
+                                break;
+                            case "identity":
+                                roles[client.Pid] = Role(client, 2);
+                                Require(session.Check(client.Hwnd, false).Status == "character_identity_changed", invalidation);
+                                break;
+                            case "dispose": session.Dispose(); break;
+                        }
+                    }).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+                    Require(context.IsStopping() && released == 0 && leases.Inspect(client).Occupied,
+                        "invalidate without disposing a running action or releasing its role");
+                    if (invalidation == "dispose")
+                    {
+                        Require(!session.WaitForActions(TimeSpan.Zero), "active shutdown drain");
+                        drain = Task.Run(() => session.WaitForActions(TimeSpan.FromSeconds(5)));
+                    }
+                    return new(true, "unexpected_success");
+                });
+                Require(result.Status == "action_session_invalidated" && released == 1 && !leases.Inspect(client).Occupied,
+                    "retired session drains exactly once");
+                if (drain is not null) Require(drain.WaitAsync(TimeSpan.FromSeconds(6)).GetAwaiter().GetResult(), "completed shutdown drain");
+            }
+
+            var order = new List<int>();
+            using var bound = new AbilitySession(() => [client], _ => new Reader(roles, () => { }), _ => true);
+            Require(bound.Select(choices => choices.Single()).Success && bound.Bind(client.Hwnd).Success,
+                "bind for resource order");
+            var completed = bound.RunAction(client.Hwnd, true, () => false, context =>
+            {
+                context.Own(new ActionResource(() => order.Add(1)));
+                context.Own(new ActionResource(() => order.Add(2)));
+                return new(true, "done");
+            });
+            Require(completed.Success && order.SequenceEqual([2, 1]), "cleanup order after success");
+            try
+            {
+                bound.RunAction(client.Hwnd, true, () => false, context =>
+                {
+                    context.Own(new ActionResource(() => order.Add(3)));
+                    throw new OperationCanceledException();
+                });
+                throw new InvalidOperationException("Expected action cancellation");
+            }
+            catch (OperationCanceledException) { }
+            Require(order.SequenceEqual([2, 1, 3]) && bound.Check(client.Hwnd, false).Success,
+                "cleanup on action exception preserves binding");
+        }
+        finally { directory.Delete(recursive: true); }
+        Console.WriteLine("PASS action session cancellation, resource draining, lease and global lock lifecycle");
+    }
+
+    private sealed class ActionResource(Action release) : IDisposable
+    {
+        public void Dispose() => release();
     }
 
     internal static void Measure(string name, Action action)

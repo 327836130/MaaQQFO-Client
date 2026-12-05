@@ -80,3 +80,14 @@ P6.11 历史报告记载的是用户离线环境下的 CE 实验。此次重新�
 | `QQFO/P81Agent/Feedback.cs` | 增加参数无效、执行器不可用、到达未确认、未就绪、忙、超时、取消及失败的中文反馈。现有机器可读状态码保持原值。 |
 
 两个受保护文件的 SHA-256 与上一节一致。本次仅修改界面说明、通用反馈及工程记录。
+
+## 通用动作会话生命周期
+
+生产接口为 `AbilitySession.RunAction(long? controller, bool requireReady, Func<bool> stopping, Func<SessionActionContext, AbilityResult> action)`。开始时使用现有绑定和就绪校验，在锁内捕获 `SessionId`、`Character`、`ControllerHwnd`、`RoleGeneration`、`SceneGeneration`。这些属性是启动时快照。执行回调、调用方停止检查以及动作资源的清理均在会话锁外运行。
+
+- `SessionActionContext.IsStopping()` 合并调用方取消与绑定失效信号。动作开始前若已取消，则不调用动作。动作开始后由回调检查信号，停止工作并返回。解绑、确认窗口或人物失效、Agent 关闭都会撤销旧绑定并通知正在执行的动作。
+- `SessionActionContext.Own<T>(T resource) where T : class, IDisposable` 在返回时转移动作资源所有权。资源仅限本次同步回调使用。回调负责等待使用资源的工作结束，随后会话按登记逆序释放资源。正常返回和异常路径均清理。资源释放失败会记录日志，正常返回的动作报告 `action_cleanup_failed`。
+- 会话撤销时立即停止接纳旧绑定上的工作并释放绑定读器。旧角色租约保留到最后一个动作结束和释放资源后。若会话在动作期间失效，动作正常返回的结果以 `action_session_invalidated` 结束。相同进程身份在旧动作退出期间无法重绑。
+- `AbilitySession.Dispose()` 标记会话失效并通知动作。`AbilitySession.WaitForActions(TimeSpan timeout)` 供 Agent 宿主在 Dispose 后从回调外等待，返回是否释放完毕。Agent 关闭等待上限为 5 秒，超时写入日志。仍被动作使用的资源由该动作返回时释放。
+
+Release win-x64 Agent 构建通过，0 警告、0 错误。通用动作测试覆盖正常清理、异常清理、Controller 拒绝、提前取消、锁外执行、解绑、窗口失效、人物变化、退出和角色租约保留。现有 Maa IPC、Recognition、Action、绑定回归及 139 项解决方案测试通过。日志在 `artifacts/p612c-action-session`。MoveToFixture 测试覆盖未扩展，两个 P611 核心文件 SHA-256 一致，`MoveParameterLimits` 保留原样。正式 MoveTo 保持 `NOT_VERIFIED`。

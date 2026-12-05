@@ -97,13 +97,12 @@ internal static class Program
                 server.Register(name, new AgentAction(session));
             server.StartUp();
             Console.WriteLine("P81_READY");
-            if (stdio)
-            {
-                Console.Read();
-                server.ShutDown();
-            }
-            else
-                server.Join();
+            if (stdio) Console.Read();
+            else server.Join();
+            session.Dispose();
+            if (!session.WaitForActions(TimeSpan.FromSeconds(5)))
+                Console.Error.WriteLine("Action resources are still in use at Agent shutdown.");
+            if (stdio) server.ShutDown();
             return 0;
         }
         catch (Exception e)

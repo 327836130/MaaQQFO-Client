@@ -13,13 +13,19 @@ internal sealed class AbilitySession(Func<List<ClientIdentity>> discover, Func<C
         _watch = new System.Threading.Timer(_ =>
         {
             lock (_gate)
-                if (_binding is { } active && !SameWindow(active.Character.Client)) Release();
+            {
+                if (_binding is not { } active) return;
+                if (!SameWindow(active.Character.Client)) Release();
+                else if (active.Actions.Count != 0) Check(active.ControllerHwnd, false);
+            }
         }, null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
     }
 
     private readonly object _gate = new();
     private Character? _selected;
     private GameSession? _binding;
+    private readonly Dictionary<ActionLifetime, GameSession> _retiring = new();
+    private bool _disposed;
     private long _roleGeneration, _sceneGeneration;
     private readonly System.Threading.Timer? _watch;
     internal CharacterLease? Leases { get; init; }
@@ -27,15 +33,17 @@ internal sealed class AbilitySession(Func<List<ClientIdentity>> discover, Func<C
     internal string InstanceId { get; init; } = Environment.GetEnvironmentVariable("MFA_INSTANCE_ID") ?? "standalone";
     internal string InstanceName { get; init; } = Environment.GetEnvironmentVariable("MFA_INSTANCE_NAME") ?? "独立 Agent";
 
+    private sealed class ActionLifetime
+    {
+        internal volatile bool Invalidated;
+        internal int Count;
+    }
+
     private sealed record GameSession(Guid SessionId, Character Character, long ControllerHwnd,
-        ICharacterReader Reader, long RoleGeneration, long SceneGeneration, FileStream? Lease) : IDisposable
+        ICharacterReader Reader, long RoleGeneration, long SceneGeneration, FileStream? Lease)
     {
         internal bool ScenePending { get; set; }
-        public void Dispose()
-        {
-            try { Reader.Dispose(); }
-            finally { Lease?.Dispose(); }
-        }
+        internal ActionLifetime Actions { get; } = new();
     }
 
     internal AbilityResult FindClients()
@@ -110,6 +118,7 @@ internal sealed class AbilitySession(Func<List<ClientIdentity>> discover, Func<C
     {
         lock (_gate)
         {
+            if (_disposed) return new(false, "unbound");
             var chosen = _selected;
             if (chosen is null) return new(false, "selection_required");
             if (controller != chosen.Client.Hwnd) return new(false, "controller_window_mismatch",
@@ -130,10 +139,13 @@ internal sealed class AbilitySession(Func<List<ClientIdentity>> discover, Func<C
                 if (!SameCharacter(chosen, fresh))
                     return new(false, fresh.Status == "readable" ? "character_identity_changed" : fresh.Status, fresh);
                 var id = Guid.NewGuid();
+                // A replacement in the same process must wait for old action resources to drain.
+                if (_binding is { } previous && SameClient(previous.Character.Client, fresh.Client)) Release();
+                if ((_binding is { } current && current.Actions.Count != 0 && SameProcess(current.Character.Client, fresh.Client)) ||
+                    _retiring.Values.Any(retired => SameProcess(retired.Character.Client, fresh.Client)))
+                    return new(false, "character_action_draining");
                 if (Leases is not null)
                 {
-                    // The same client can replace its role while keeping its window and process identity.
-                    if (_binding is { } previous && SameClient(previous.Character.Client, fresh.Client)) Release();
                     var acquired = Leases.Acquire(new(InstanceId, InstanceName, TaskerScope, Environment.ProcessId, id,
                         fresh.Client, fresh.RuntimeId, fresh.Name));
                     lease = acquired.Handle;
@@ -193,6 +205,43 @@ internal sealed class AbilitySession(Func<List<ClientIdentity>> discover, Func<C
         }
     }
 
+    internal AbilityResult RunAction(long? controller, bool requireReady, Func<bool> stopping,
+        Func<SessionActionContext, AbilityResult> action)
+    {
+        GameSession binding;
+        lock (_gate)
+        {
+            var validation = Check(controller, requireReady);
+            if (!validation.Success || _binding is not { } current) return validation;
+            binding = current;
+            binding.Actions.Count++;
+        }
+
+        var context = new SessionActionContext(binding.SessionId, binding.Character, binding.ControllerHwnd,
+            binding.RoleGeneration, binding.SceneGeneration, () => binding.Actions.Invalidated || stopping());
+        AbilityResult result;
+        bool released, invalidated;
+        try
+        {
+            result = context.IsStopping() ? new(false, "action_cancelled") : action(context);
+        }
+        finally
+        {
+            released = context.ReleaseResources();
+            lock (_gate)
+            {
+                invalidated = binding.Actions.Invalidated;
+                if (--binding.Actions.Count == 0 && _retiring.Remove(binding.Actions, out var retired))
+                {
+                    try { retired.Lease?.Dispose(); }
+                    finally { Monitor.PulseAll(_gate); }
+                }
+            }
+        }
+        if (!released) return new(false, "action_cleanup_failed");
+        return invalidated ? new(false, "action_session_invalidated") : result;
+    }
+
     internal AbilityResult Unbind()
     {
         lock (_gate)
@@ -242,7 +291,9 @@ internal sealed class AbilitySession(Func<List<ClientIdentity>> discover, Func<C
         ClientDiscovery.TryRead((nint)expected.Hwnd, out var current) && current.Valid &&
         current.Pid == expected.Pid && current.Started == expected.Started;
 
-    private static bool SameClient(ClientIdentity a, ClientIdentity b) => a.Pid == b.Pid && a.Started == b.Started && a.Hwnd == b.Hwnd;
+    private static bool SameProcess(ClientIdentity a, ClientIdentity b) => a.Pid == b.Pid && a.Started == b.Started;
+
+    private static bool SameClient(ClientIdentity a, ClientIdentity b) => SameProcess(a, b) && a.Hwnd == b.Hwnd;
 
     private static bool SameCharacter(Character expected, Character fresh) => SameClient(expected.Client, fresh.Client) && fresh.Status == "readable" &&
         expected.RuntimeId is not null && expected.RuntimeId == fresh.RuntimeId &&
@@ -256,13 +307,45 @@ internal sealed class AbilitySession(Func<List<ClientIdentity>> discover, Func<C
 
     private void Release()
     {
-        _binding?.Dispose();
+        if (_binding is not { } binding) return;
         _binding = null;
+        binding.Actions.Invalidated = true;
+        if (binding.Actions.Count != 0) _retiring.Add(binding.Actions, binding);
+        try { binding.Reader.Dispose(); }
+        finally
+        {
+            if (binding.Actions.Count == 0) binding.Lease?.Dispose();
+        }
+    }
+
+    // Called by the Agent host after disposal, from outside an action callback.
+    internal bool WaitForActions(TimeSpan timeout)
+    {
+        if (timeout < TimeSpan.Zero || timeout.TotalMilliseconds > int.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(timeout));
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        lock (_gate)
+        {
+            if (!_disposed) throw new InvalidOperationException("Dispose the session before waiting for actions.");
+            while (_retiring.Count != 0)
+            {
+                var remaining = timeout - System.Diagnostics.Stopwatch.GetElapsedTime(started);
+                if (remaining <= TimeSpan.Zero) return false;
+                Monitor.Wait(_gate, remaining);
+            }
+            return true;
+        }
     }
 
     public void Dispose()
     {
         _watch?.Dispose();
-        Unbind();
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _selected = null;
+            Release();
+        }
     }
 }
