@@ -15,7 +15,7 @@
 
 ## 构建与边界
 
-在 Windows 安装 VS C++ x86 工具及 .NET SDK 10.0.402。运行 `cmd /c tools\build_move_fixture.cmd` 构建和自检。运行 `tools/build_p81.ps1` 打包现有宿主、资源、Agent 和测试窗口。打包依赖沿用 MaaFramework 5.14.3、.NET Binding 5.10.0 和 Memory.dll 1.2.28（`6f0b21756a60a3a7ee815d623a8dc2c99eab323b`）。Memory.dll 现有只读路径由原有回归覆盖。自有移动走测试窗口公开控件，正式 `QQFO_MoveTo` 返回 `executor_unavailable`。
+在 Windows 安装 VS C++ x86 工具及 global.json 锁定的 .NET SDK 10.0.404。运行 `cmd /c tools\build_move_fixture.cmd` 构建和自检。运行 `tools/build_p81.ps1` 打包现有宿主、资源、Agent 和测试窗口。打包依赖沿用 MaaFramework 5.14.3、.NET Binding 5.10.0 和 Memory.dll 1.2.28（`6f0b21756a60a3a7ee815d623a8dc2c99eab323b`）。Memory.dll 现有只读路径由原有回归覆盖。自有移动走测试窗口公开控件，正式 `QQFO_MoveTo` 返回 `executor_unavailable`。
 
 P6.12 的 Code Cave、指令编解码与外部地址配置没有实现。QQ幻想的真实目标接入仍未验证。用户可直接测试自有窗口路径，无需提供游戏地址或启动游戏。
 

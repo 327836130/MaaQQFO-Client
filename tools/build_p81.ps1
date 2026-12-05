@@ -8,6 +8,12 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 $root = (Get-Location).Path
+$expectedSdk = (Get-Content -LiteralPath 'global.json' -Raw | ConvertFrom-Json).sdk.version
+$sdk = & $Dotnet --version
+if ($LASTEXITCODE -ne 0 -or $sdk -ne $expectedSdk) {
+    throw "Expected .NET SDK $expectedSdk, resolved '$sdk'."
+}
+Write-Host "Actual .NET SDK: $sdk"
 $revision = '6f0b21756a60a3a7ee815d623a8dc2c99eab323b'
 $expected = 'C7A3B702A8C98BFC6823B7C18C62D4645ED8D2CA14FA99A68A4247FE783A4603'
 $dependency = New-Item -ItemType Directory -Path 'artifacts/p81-deps' -Force
@@ -67,7 +73,7 @@ Copy-Item -LiteralPath (Join-Path $source 'LICENSE') -Destination (Join-Path $ag
 Copy-Item -LiteralPath $zip -Destination (Join-Path $agent 'Memory.source.zip')
 @{
     sourceCommit = (git rev-parse HEAD)
-    sdk = (& $Dotnet --version)
+    sdk = $sdk
     memorySourceCommit = $revision
     memorySourceSha256 = $expected
     memoryDllSha256 = (Get-FileHash -LiteralPath (Join-Path $agent 'Memory.dll')).Hash

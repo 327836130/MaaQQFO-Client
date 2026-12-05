@@ -27,7 +27,7 @@ MAA 在执行 Pipeline 前已创建 Controller。A01 可显示所有候选角色
 
 ## 依赖、证据和性能
 
-- SDK 10.0.402，MaaFramework 原生运行时 5.14.3，官方 .NET Binding 5.10.0。直接使用 `MaaAgentServer`。Memory.dll 版本 1.2.28，目标 `netstandard2.0`，从固定源码构建为 x64，授权和源码 ZIP 随包。包内 `p81-provenance.json` 记录源码与二进制哈希。[Memory.dll 上游提交](https://github.com/erfg12/memory.dll/tree/6f0b21756a60a3a7ee815d623a8dc2c99eab323b)
+- 本节所述历史包使用 SDK 10.0.402。当前重建以 global.json 锁定的 10.0.404 为准。历史包使用MaaFramework 原生运行时 5.14.3，官方 .NET Binding 5.10.0。直接使用 `MaaAgentServer`。Memory.dll 版本 1.2.28，目标 `netstandard2.0`，从固定源码构建为 x64，授权和源码 ZIP 随包。包内 `p81-provenance.json` 记录源码与二进制哈希。[Memory.dll 上游提交](https://github.com/erfg12/memory.dll/tree/6f0b21756a60a3a7ee815d623a8dc2c99eab323b)
 - P7.2/P7.3/P7.9 调查提供候选身份、属性和场景布局。Agent 每次读取前核验固定版本的两个运行期指令片段，采样后复核场景和身份。未知、变化中或解析失败的状态不通过 R04。
 - 本机实际加载八个 Pipeline 入口。官方通信完成识别与动作 JSON 往返、R01、R02、A03 和 Maa 任务停止。MFAAvalonia 桌面启动并自动连接 C# Agent。普通环境 R02 返回 Windows 错误 5。用户于 2026-12-01 23:28–23:30 使用授权环境复测，R02 成功读取 60 级人物、运行期 ID、职业原值、华山脚及原状态，A01 记录 `cancelled` 和 `selected`。
 - 首轮实机初始化在 A02 抛出 `MaaTaskerGetController` 托管包装异常。修正版从回调上下文通过官方 C API 获取借用的 Tasker 和 Controller，再读其 JSON 信息。跨进程回归验证实际返回 Controller 信息，实机复测验证了同一 HWND 绑定。[MaaFramework 5.14.3 Controller API](https://github.com/MaaXYZ/MaaFramework/blob/v5.14.3/include/MaaFramework/Instance/MaaController.h)

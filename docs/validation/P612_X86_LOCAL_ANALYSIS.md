@@ -15,7 +15,7 @@
 
 ## 构建与运行
 
-使用 SDK 10.0.402 及 Visual Studio x86 C++ 工具。编解码库锁定 [Iced 1.21.0](https://www.nuget.org/packages/Iced/1.21.0)。在仓库根目录运行以下命令。
+使用 global.json 锁定的 .NET SDK 10.0.404 及 Visual Studio x86 C++ 工具。编解码库锁定 [Iced 1.21.0](https://www.nuget.org/packages/Iced/1.21.0)。在仓库根目录运行以下命令。
 
 ```powershell
 cmd /c tools\build_move_fixture.cmd
