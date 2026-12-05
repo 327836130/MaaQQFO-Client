@@ -11,7 +11,7 @@ internal interface IMoveExecutor
 internal sealed record MovePoint(int X, int Y)
 {
     internal bool Within(MovePoint other, int tolerance) =>
-        Math.Abs(X - other.X) <= tolerance && Math.Abs(Y - other.Y) <= tolerance;
+        Math.Abs((long)X - other.X) <= tolerance && Math.Abs((long)Y - other.Y) <= tolerance;
 }
 
 internal sealed record MoveRequest(Guid Id, MovePoint Coordinates, bool Relative, int Tolerance, int TimeoutMs);
@@ -29,12 +29,38 @@ internal sealed record MoveResult(string Status, MoveOutcome Outcome, MoveReceip
     internal AbilityResult ToAbilityResult() => new(Outcome == MoveOutcome.Completed, Status, Receipt);
 }
 
+// Bounds belong to the supported backend, not to the JSON parser.
+// The legacy overload continues to use the exact existing Fixture limits.
+internal sealed record MoveParameterLimits(
+    int MinX, int MaxX, int MinY, int MaxY,
+    int MaxTimeoutMs, int MaxTolerance,
+    int DefaultTimeoutMs = 3000)
+{
+    internal static MoveParameterLimits Fixture { get; } = new(-1000, 1000, -1000, 1000, 4500, 20);
+
+    internal bool IsValid => MinX <= MaxX && MinY <= MaxY &&
+        MaxTimeoutMs >= 1 && MaxTolerance >= 0 &&
+        DefaultTimeoutMs >= 1 && DefaultTimeoutMs <= MaxTimeoutMs;
+
+    internal bool Allows(int x, int y, int timeout, int tolerance) =>
+        x >= MinX && x <= MaxX && y >= MinY && y <= MaxY &&
+        timeout >= 1 && timeout <= MaxTimeoutMs &&
+        tolerance >= 0 && tolerance <= MaxTolerance;
+}
+
 internal static class MoveAction
 {
     internal const string FixtureName = "QQFO_MoveToFixture";
 
-    internal static AbilityResult Run(IMoveExecutor executor, string? parameter, Func<bool> stopping)
+    internal static AbilityResult Run(IMoveExecutor executor, string? parameter, Func<bool> stopping) =>
+        Run(executor, parameter, stopping, MoveParameterLimits.Fixture);
+
+    internal static AbilityResult Run(IMoveExecutor executor, string? parameter,
+        Func<bool> stopping, MoveParameterLimits limits)
     {
+        if (!limits.IsValid)
+            throw new ArgumentException("Invalid move parameter limits.", nameof(limits));
+
         MoveRequest request;
         try
         {
@@ -43,13 +69,12 @@ internal static class MoveAction
             if (root.ValueKind != JsonValueKind.Object) return new(false, "invalid_parameter");
             var x = Integer(root, "x");
             var y = Integer(root, "y");
-            var timeout = Integer(root, "timeout_ms", 3000);
+            var timeout = Integer(root, "timeout_ms", limits.DefaultTimeoutMs);
             var tolerance = Integer(root, "tolerance", 0);
             var mode = root.TryGetProperty("mode", out var value) ? value.GetString() : "absolute";
             var space = root.TryGetProperty("coordinate_space", out value) ? value.GetString() : "world";
             if (mode is not ("absolute" or "relative") || space != "world" ||
-                x is < -1000 or > 1000 || y is < -1000 or > 1000 ||
-                timeout is < 1 or > 4500 || tolerance is < 0 or > 20)
+                !limits.Allows(x, y, timeout, tolerance))
                 return new(false, "invalid_parameter");
             request = new(Guid.NewGuid(), new(x, y), mode == "relative", tolerance, timeout);
         }
