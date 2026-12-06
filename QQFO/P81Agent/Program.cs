@@ -33,6 +33,11 @@ internal static class Program
             {
                 return P611CaveDemo.Run() ? 0 : 1;
             }
+            if (args is ["--navigation-smoke"])
+            {
+                NavigationSmoke.Run();
+                return 0;
+            }
             if (args is ["--action-fixture", var parameters])
             {
                 var receipt = ActionFixture.Run(parameters, () => false);
