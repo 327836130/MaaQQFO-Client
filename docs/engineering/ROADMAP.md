@@ -25,3 +25,18 @@ P8.2 `VERIFY_PENDING`。已完成双开实机取证与阶段验收报告。当�
 | A12 | NOT_STARTED | Reproducible release, live acceptance and NuGet security gate |
 
 P6.12 专项：自有 x86 周期线程移动和 Maa 自动验证已通过。完整 Memory.dll 原线程执行框架未验收。见 [专项记录](../validation/P612_OWNED_FIXTURE.md)。
+
+## 2026-12-06 状态修订（新增记录，历史条目保留）
+
+以下为当前有效状态；上文表格与 P6.12 段落中的 `NOT_VERIFIED` / `executor_unavailable` 类表述自此仅代表其记录时点，不删除、不改写。
+
+| Stage / 能力 | 当前状态 | 证据 |
+|---|---|---|
+| A04 / `QQFO_MoveTo` | **`PASS — User-confirmed live functional acceptance`**（`LIVE_TEST_PASS`） | [实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md)，接口契约 [A04_MOVETO_CONTRACT.md](A04_MOVETO_CONTRACT.md) |
+| A4 当前 A04 任务配置（17:04 起「命令即完成」） | `LIVE_TEST_PENDING` | 后端代码与实测版本一致，Pipeline 资源在实测之后变更 |
+| A7 | `IN_PROGRESS`（历史 C++ Agent 六项 recognition 为离线证据；当前 C# Agent 走 `QQFO_*` 命名） | [STAGE_A7_REVIEW.md](../validation/STAGE_A7_REVIEW.md) |
+| A8 | `IN_PROGRESS`（由 NOT_STARTED 推进） | [A8 实施计划](A8_NAVIGATION_PLAN.md)、[工程接续审计](WORKBUDDY_PROJECT_AUDIT.md) |
+| A9–A12 | `NOT_STARTED` | 保持原表 |
+| P8.3 对话选项 / 业务 Action / 综合 Pipeline | `BLOCKED`（保留独立任务状态） | [P83_ACCEPTANCE.md](../validation/P83_ACCEPTANCE.md) |
+
+基线：`phase/A0-inventory` @ `de129776`，本地与远端一致。P611 两个核心文件保持原样、只读。

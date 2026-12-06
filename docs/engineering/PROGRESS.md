@@ -95,3 +95,5 @@ P6.12 自有 PE32 窗口已实现周期线程请求、相对和绝对移动、�
 P6.12 已验证本地字节编解码、PE32 静态解析、SHA-256 配置校验和自有程序内 `cdecl`、`stdcall`。Maa 移动已接入 `IMoveExecutor` 并通过协议回归。
 
 2026-12-05 .NET SDK 10.0.404 baseline: isolated Release solution build, 139 tests, locked desktop, Agent/Maa, Memory.dll and x86 package verification passed. See [dependency baseline](DEPENDENCY_BASELINE.md).
+
+2026-12-06 状态修订（新增记录，历史条目保留）：`de129776` 把 P611 cave 后端接入为可复用的 `QQFO_MoveTo` Custom Action（A04「命令即完成」）。项目负责人已在真实 QQ幻想客户端完成实机功能验收，结论 **`PASS — User-confirmed live functional acceptance`**：绑定后 cave 安装成功，三次 `move_submitted`，其中目标 (8500,5500) 的世界坐标逐帧收敛到 distance=0、`QQFO_CheckPosition matched`、任务 `SUCCEEDED`；前两次较远目标投放成功但未观察到位移，如实记录为「投放 ≠ 到达」。证据与版本边界见 [A04 实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md)，调用契约见 [A04_MOVETO_CONTRACT.md](A04_MOVETO_CONTRACT.md)，完整接管核查见 [WORKBUDDY_PROJECT_AUDIT.md](WORKBUDDY_PROJECT_AUDIT.md)。此前文档中的 `NOT_VERIFIED` / `executor_unavailable` 仅代表历史时点，不再作为当前状态。

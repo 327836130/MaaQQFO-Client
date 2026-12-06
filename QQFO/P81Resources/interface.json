@@ -2,7 +2,7 @@
   "interface_version": 2,
   "name": "MaaQQFO P6.12 自有窗口测试",
   "version": "0.3.2",
-  "description": "本资源包含既有识别任务与正式 QQFO_MoveTo；到达复核由 QQFO_CheckPosition 节点配置。",
+  "description": "本资源包含既有识别任务与正式 QQFO_MoveTo；A04 投放即完成、不判到达，需要复核时由上层自行配置 QQFO_CheckPosition 节点。",
   "controller": [
     {
       "name": "QQ幻想 Windows 窗口",

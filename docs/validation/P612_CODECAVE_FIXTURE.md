@@ -91,3 +91,7 @@ P6.11 历史报告记载的是用户离线环境下的 CE 实验。此次重新�
 - `AbilitySession.Dispose()` 标记会话失效并通知动作。`AbilitySession.WaitForActions(TimeSpan timeout)` 供 Agent 宿主在 Dispose 后从回调外等待，返回是否释放完毕。Agent 关闭等待上限为 5 秒，超时写入日志。仍被动作使用的资源由该动作返回时释放。
 
 Release win-x64 Agent 构建通过，0 警告、0 错误。通用动作测试覆盖正常清理、异常清理、Controller 拒绝、提前取消、锁外执行、解绑、窗口失效、人物变化、退出和角色租约保留。现有 Maa IPC、Recognition、Action、绑定回归及 139 项解决方案测试通过。日志在 `artifacts/p612c-action-session`。MoveToFixture 测试覆盖未扩展，两个 P611 核心文件 SHA-256 一致，`MoveParameterLimits` 保留原样。正式 MoveTo 保持 `NOT_VERIFIED`。
+
+## 后续验收结论（2026-12-06，新增记录，上文保持原样）
+
+上文末句 `正式 MoveTo 保持 NOT_VERIFIED` 是 2026-12-02 时点的历史状态。此后由项目负责人完成了跨进程 Code Cave 实装与真实客户端实测：**`PASS — User-confirmed live functional acceptance`**。当前有效证据、版本边界与未覆盖范围见 [A04_MOVETO_LIVE_ACCEPTANCE.md](A04_MOVETO_LIVE_ACCEPTANCE.md)，接口契约见 [A04_MOVETO_CONTRACT.md](../engineering/A04_MOVETO_CONTRACT.md)。本专项文件作为历史验收记录保留，不再用作当前状态判据。

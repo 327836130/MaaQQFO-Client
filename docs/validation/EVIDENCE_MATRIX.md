@@ -79,3 +79,15 @@ P6.12 [自有窗口](P612_OWNED_FIXTURE.md) 已通过本地 Maa Win32 Controller
 P6.12-C [专项验收记录](P612_CODECAVE_FIXTURE.md) 为 `NOT_VERIFIED`。已复验 `131dfba` 的自有窗口和 Agent 基线。缺少 Code Cave 安装、原线程执行及恢复证据。
 
 P6.12 [本地 x86 和 PE32 验证](P612_X86_LOCAL_ANALYSIS.md) 覆盖字节数组编解码、磁盘文件校验、进程内 ABI 测试和 Maa 移动诊断。P6.12-C 专项状态继续为 `NOT_VERIFIED`。
+
+## 2026-12-06 状态修订（新增验收记录，历史行保留）
+
+上表中 `P6.12-C NOT_VERIFIED`、`No current live PASS`、`Controller / route / game | none` 等行自此仅代表其记录时点；以下为当前有效证据，不删除历史。
+
+| Area | Evidence | Result and exact scope |
+|---|---|---|
+| A04 / `QQFO_MoveTo` 实机功能 | [A04_MOVETO_LIVE_ACCEPTANCE.md](A04_MOVETO_LIVE_ACCEPTANCE.md)；原始日志 `outputs/p83/MaaQQFO-P8.3-read-only-win-x64/logs/log-20261206.log` :495, 1278, 1350, 1400-1420 | **`PASS — User-confirmed live functional acceptance` / `LIVE_TEST_PASS`**：真实客户端 pid 4804，绑定后 cave 安装成功，三次 `move_submitted`，目标 (8500,5500) 世界坐标逐帧收敛至 distance=0、`QQFO_CheckPosition matched`、任务 `SUCCEEDED`。**前两次较远目标投放成功但未位移**，如实记录为投放≠到达 |
+| A04 上层调用契约 | [A04_MOVETO_CONTRACT.md](../engineering/A04_MOVETO_CONTRACT.md) | 输入/坐标系/绑定/状态/到达责任/Pipeline 调用/导航复用方式；后端代码 = `de129776` |
+| 当前 A04 Pipeline 配置 | `QQFO/P81Resources/pipeline/moveto.json` | `LIVE_TEST_PENDING`（17:04 起「命令即完成」，资源变更在 00:47 实测之后；后端未变） |
+| 工程接续审计 | [WORKBUDDY_PROJECT_AUDIT.md](../engineering/WORKBUDDY_PROJECT_AUDIT.md) | 架构、git 状态、能力分级、阻塞、核心文件 SHA-256 |
+| A8 导航 | [A8_NAVIGATION_PLAN.md](../engineering/A8_NAVIGATION_PLAN.md) | `IN_PROGRESS`；能力盘点、分层测试与未覆盖范围 |
