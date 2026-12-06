@@ -1,0 +1,130 @@
+=== A8 navigation test log / 2026-12-06 ===
+git_sha=98317b4c666b793948e2e31b0b85e54e42104840
+sdk=10.0.404 config=Release
+--- command: dotnet build QQFO/P81Agent/P81Agent.csproj -c Release ---
+  正在确定要还原的项目…
+  所有项目均是最新的，无法还原。
+  P81Agent -> F:\各类脚本\2025.12.08-qq幻想脚本开发\22.MaaQQFO\QQFO\P81Agent\bin\Release\net10.0-windows\QQFO.P81Agent.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:01.37
+build_exit=0
+--- command: dotnet QQFO.P81Agent.dll --navigation-smoke ---
+PASS  parse full request
+PASS  parse target coordinates
+PASS  parse thresholds
+PASS  parse bounds
+PASS  parse map constraints
+PASS  map constraint enables map check
+PASS  parse numeric strings
+PASS  parse target_x/target_y aliases
+PASS  parse defaults and no map constraint
+PASS  reject missing x
+PASS  reject missing y
+PASS  reject empty request
+PASS  reject non-object request
+PASS  reject missing tolerance (no fake arrival)
+PASS  reject zero tolerance
+PASS  reject negative tolerance
+PASS  reject zero max_steps
+PASS  reject unbounded max_steps
+PASS  reject step timeout longer than total timeout
+PASS  reject negative map resource
+PASS  reject fractional coordinate
+PASS  distance 3-4-5
+PASS  distance matches live log sample
+PASS  detect unchanged position
+PASS  detect one-unit movement
+PASS  arrival from exact position read
+PASS  arrival within tolerance
+PASS  outside tolerance is not arrival
+PASS  keep observing before step timeout
+PASS  re-submit after step timeout
+PASS  move_submitted is not arrival
+PASS  Maa stop cancels
+PASS  stop outranks arrival
+PASS  session invalidation fails
+PASS  map mismatch forbids movement
+PASS  no map constraint does not invent a mismatch
+PASS  unreachable target fails
+PASS  total timeout fails
+PASS  bounded step count fails
+PASS  stalled position fails
+PASS  busy slot is not concurrent
+PASS  failure carries reason and measured distance
+NavigationSmoke PASS 42 checks
+navigation_smoke_exit=0
+--- command: --core-smoke ---
+core_smoke=PASS
+--- command: --cave-smoke ---
+
+===== CT 表逻辑复刻 Demo（Memory.dll + Iced） =====
+  PASS  Mem.OpenProcess(自身 PID)
+  PASS  写入模拟 epilogue 字节
+  PASS  写入模拟原生函数首字节 56
+  PASS  assert 两处字节通过
+  PASS  Iced 解码 epilogue 得 N=7（5 条完整指令）
+  cave=21000000  hook=20000000  native=200002E0
+  code=152B  data@080  trampoline=7B
+  PASS  Iced 能完整解码 cave 代码段
+  PASS  末条指令落在数据区边界之前
+  PASS  首两条是 pushfd / pushad
+  PASS  popad / popfd 出现在 P611_Original
+  PASS  末尾以 ret 0004 返回（不是 jmp 回 hook+N）
+  PASS  代码段里没有无条件 jmp 回程跳板
+  PASS  存在 1 条带 lock 前缀的指令
+  PASS  恰好 1 条 call，且 NearBranchTarget 指向原生函数
+  PASS  2 条 jne 都指向 P611_Original
+  PASS  存在指向数据区的 disp32 绝对内存操作数
+  PASS  所有 cave 内的 disp32 绝对地址都落在已声明的数据区字段上
+  PASS  push P611_Point 编码成 32 位立即数且地址正确
+  PASS  坐标模式与加法指令一致
+  PASS  fxsave / fxrstor 成对出现
+  PASS  数据区 16 字节对齐
+  PASS  数据区共 6 个字段 / 24 字节
+  PASS  跳板长度 = 原 epilogue 长度 N
+  PASS  跳板首字节是 E9，多余字节补 NOP
+  PASS  E9 rel32 精确指向 cave 起始地址
+  PASS  Iced 逐条验证全部通过（19 项 / 33 条指令）
+  ---- 生成字节的反汇编（前 12 条）----
+  +0x000  pushfd                           len=1 flow=Next
+  +0x001  pusha                            len=1 flow=Next
+  +0x002  cmp esi,ds:[2100008Ch]           len=6 flow=Next
+  +0x008  jne near ptr 21000077h           len=6 flow=ConditionalBranch
+  +0x00E  mov eax,1                        len=5 flow=Next
+  +0x013  mov edx,2                        len=5 flow=Next
+  +0x018  lock cmpxchg ds:[21000080h],edx  len=8 flow=Next
+  +0x020  jne near ptr 21000077h           len=6 flow=ConditionalBranch
+  +0x026  mov eax,[esi+23ECh]              len=6 flow=Next
+  +0x02C  add eax,ds:[21000084h]           len=6 flow=Next
+  +0x032  mov ds:[21000090h],eax           len=5 flow=Next
+  +0x037  mov eax,[esi+23F0h]              len=6 flow=Next
+  ...
+  +0x06D  mov dword ptr ds:[21000080h],3   len=10 flow=Next
+  +0x077  popa                             len=1 flow=Next
+  +0x078  popfd                            len=1 flow=Next
+  +0x079  pop edi                          len=1 flow=Next
+  +0x07A  pop esi                          len=1 flow=Next
+  +0x07B  pop ebx                          len=1 flow=Next
+  +0x07C  leave                            len=1 flow=Next
+  +0x07D  ret 4                            len=3 flow=Return
+  PASS  Enable 写入 cave 后回读一致
+  PASS  Enable 写入跳板后回读一致
+  PASS  会话进入 Installed
+  PASS  数据区初值 State=Idle / DeltaX=120 / Role=0CF015D0
+  PASS  Post(30,-20) 经 Memory.dll WriteMemory 可回读
+  PASS  Done 状态可经 Memory.dll 读回
+  PASS  Disable 成功
+  PASS  [DISABLE] 后 hook 点逐字节还原
+  PASS  会话退出 Installed
+  PASS  字节漂移后 assert 正确拒绝
+CT Demo PASS
+cave_smoke=PASS
+--- command: --memory-smoke ---
+PERF owned_memory_read us cold=32.700 n=100 p50=0.300 p95=0.400 p99=0.400 max=3.000
+PASS Memory.dll exact read of test-owned process
+memory_smoke=PASS
+=== END ===

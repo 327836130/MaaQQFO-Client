@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Packaging.Targets": {
+        "type": "Direct",
+        "requested": "[0.1.232-*, )",
+        "resolved": "0.1.232",
+        "contentHash": "4FqQN8mn4BzmiGIGYuPQWWMGOkozZoXz5bfbR1yabn3Q7iThb5PLSRynIBliJ/9vVxnRkv9ph43uh5myisev/g=="
+      },
+      "Iced": {
+        "type": "Transitive",
+        "resolved": "1.21.0",
+        "contentHash": "dv5+81Q1TBQvVMSOOOmRcjJmvWcX3BZPZsIq31+RLc5cNft0IHAyNlkdb7ZarOWG913PyBoFDsDXoCIlKmLclg=="
+      },
+      "x86analysis": {
+        "type": "Project",
+        "dependencies": {
+          "Iced": "[1.21.0, 1.21.0]"
+        }
+      }
+    }
+  }
+}

@@ -36,7 +36,8 @@ namespace Markdown.Avalonia.Html.Core.Parsers
             }
             else
             {
-                Type? elementType = AppDomain.CurrentDomain
+                Type? elementType = typeof(CSpan).Assembly.GetType(FlowDocumentTagText) ??
+                    AppDomain.CurrentDomain
                     .GetAssemblies()
                     .Select(asm => asm.GetType(FlowDocumentTagText))
                     .OfType<Type>()
