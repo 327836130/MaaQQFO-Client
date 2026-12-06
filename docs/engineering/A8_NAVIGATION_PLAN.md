@@ -5,7 +5,7 @@
 - 前置：[工程接续审计](WORKBUDDY_PROJECT_AUDIT.md)、[A04 实机验收](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md)、[A04 调用契约](A04_MOVETO_CONTRACT.md)
 - 原则：复用已实测通过的 `QQFO_MoveTo` 与既有只读 Recognition；**不重写 P611 移动实现、不修改两个受保护核心文件、不另建绕过 MaaFramework 的调度系统**。
 
-> **V2 定案取代提示（2026-12-06 19:23）**：项目负责人已拍板形态 A（单个 `C04 QQFO_NavigateTo` 动作内部有界逐路点循环）、跨图 BFS、R15 只在重规划时跑一次完整 A\*、中间点容差先按 100、循环路线 `routes.json`。本文 §2 第 4 项「本阶段不做路径拆分」、§3「调用 QQFO_MoveTo」的流程描述、责任边界段「调度决策留在 Maa Pipeline 可见节点链」、以及「静态有限链」落地方式，均为早期保守设计，**已被 [A8 导航 V2 定案](A8_NAVIGATION_DESIGN_V2.md) 取代**。历史条目保留不改，本文仅作为第一批交付的过程记录。
+> **V2 定案取代提示（2026-12-06 19:23）**：项目负责人已拍板形态 A（单个 `C04 QQFO_NavigateTo` 动作内部有界逐路点循环）、跨图 BFS、R15 只在重规划时跑一次完整 A\*、中间点容差先按 100、循环路线 `routes.json`。本文 §2 第 4 项「本阶段不做路径拆分」、§3「调用 QQFO_MoveTo」的流程描述、责任边界段「调度决策留在 Maa Pipeline 可见节点链」、以及「静态有限链」落地方式，均为早期保守设计，**已被 [A8 导航 V2 定案](A8_NAVIGATION_DESIGN_V2.md) 取代**。历史条目保留不改，本文仅作为第一批交付的过程记录。**19:33 补充**：项目负责人要求「多复用现有各个 custom、以 Pipeline 方式构造」，构造方式再由 [A8 导航 V3](A8_NAVIGATION_DESIGN_V3.md) 取代；V2 的业务定案仍有效。
 
 ## 1. 能力盘点（以当前 C# Agent 实际代码为准）
 

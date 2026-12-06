@@ -88,6 +88,6 @@ P6.12 [本地 x86 和 PE32 验证](P612_X86_LOCAL_ANALYSIS.md) 覆盖字节数�
 |---|---|---|
 | A04 / `QQFO_MoveTo` 实机功能 | [A04_MOVETO_LIVE_ACCEPTANCE.md](A04_MOVETO_LIVE_ACCEPTANCE.md)；原始日志 `outputs/p83/MaaQQFO-P8.3-read-only-win-x64/logs/log-20261206.log` :495, 1278, 1350, 1400-1420 | **`PASS — User-confirmed live functional acceptance` / `LIVE_TEST_PASS`**：真实客户端 pid 4804，绑定后 cave 安装成功，三次 `move_submitted`，目标 (8500,5500) 世界坐标逐帧收敛至 distance=0、`QQFO_CheckPosition matched`、任务 `SUCCEEDED`。**前两次较远目标投放成功但未位移**，如实记录为投放≠到达 |
 | A04 上层调用契约 | [A04_MOVETO_CONTRACT.md](../engineering/A04_MOVETO_CONTRACT.md) | 输入/坐标系/绑定/状态/到达责任/Pipeline 调用/导航复用方式；后端代码 = `de129776` |
-| 当前 A04 Pipeline 配置 | `QQFO/P81Resources/pipeline/moveto.json` | `LIVE_TEST_PENDING`（17:04 起「命令即完成」，资源变更在 00:47 实测之后；后端未变） |
+| 当前 A04 Pipeline 配置 | `QQFO/P81Resources/pipeline/moveto.json` | **`LIVE_TEST_PASS`（用户实测确认）**：17:04 起「命令即完成」配置已在 GUI 按最短流程确认——投放后任务立刻结束、无等待无复核节点、界面只有两个输入框。见 [A04 实机验收记录](A04_MOVETO_LIVE_ACCEPTANCE.md) §5。00:47 日志属旧配置，仅作历史证据 |
 | 工程接续审计 | [WORKBUDDY_PROJECT_AUDIT.md](../engineering/WORKBUDDY_PROJECT_AUDIT.md) | 架构、git 状态、能力分级、阻塞、核心文件 SHA-256 |
 | A8 导航 | [A8_NAVIGATION_PLAN.md](../engineering/A8_NAVIGATION_PLAN.md) | `IN_PROGRESS`；能力盘点、分层测试与未覆盖范围 |

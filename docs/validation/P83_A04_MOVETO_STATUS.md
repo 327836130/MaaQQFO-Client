@@ -1,6 +1,6 @@
 # A04 / QQFO_MoveTo 当前状态说明（2026-12-06）
 
-> 本文件是**状态说明，不是验收结论**。按 `outputs/p83/QQFO_MAA_原子能力开发验收清单_V1.0.xlsx` 的约定，验收状态只能由用户确认，助手不得标记通过。A04 在清单中仍为「阻塞/未测试」，台账未被修改。本文不产生任何「Windows live QQ幻想 PASS」结论。2026-12-06 19:13 项目负责人重申：改成「命令即完成」后 GUI 没跑过，助手不得代标确认；当前配置维持 `LIVE_TEST_PENDING`，按 §5 最短流程由用户执行。
+> 本文件是**状态说明，不是验收结论**。按 `outputs/p83/QQFO_MAA_原子能力开发验收清单_V1.0.xlsx` 的约定，验收状态只能由用户确认，助手不得自行标记通过。项目负责人已于 2026-12-06 明确确认 A04 已测试过、已确认；A04 实机功能验收与当前「命令即完成」配置的任务级 GUI 行为均记为 `LIVE_TEST_PASS`，本文据用户确认登记、非助手自判，见 [A04 实机验收记录](A04_MOVETO_LIVE_ACCEPTANCE.md) §5。**xlsx 台账原件仍由用户维护，助手未修改**；本文不产生超出用户确认范围的「Windows live QQ幻想 PASS」结论。
 
 ## 1. 本轮交付范围
 
@@ -49,7 +49,7 @@
 
 1. 管理员启动 `outputs/p83/MaaQQFO-P8.3-read-only-win-x64/MFAAvalonia.exe`（**改资源后必须重启 MFA**，否则不重读 `interface.json`）。
 2. A01 选人 → A02 绑定：确认 cave 是否随绑定成功安装（stderr 若出现 `MoveTo install declined` 即未装成，此时 MoveTo 返回 `move_not_ready`）。
-3. **最短确认（当前配置唯一待验项，只能由项目负责人点，助手不代跑不代标）**：重启 MFA（改资源后必须重读 `interface.json`）→ 绑定（A01 → A02）→ 勾「A04 前往指定坐标」→ 填 x/y → 看 Agent 回 `move_submitted`、任务**不转 10 秒立刻结束**、界面**只有两个输入框**。判据全过后由用户明确确认，助手再登记；此前维持 `LIVE_TEST_PENDING`。完整口径见 [A04 实机验收记录](A04_MOVETO_LIVE_ACCEPTANCE.md) §5。
+3. **已完成（用户实测确认，`LIVE_TEST_PASS`）**：重启 MFA → 绑定（A01 → A02）→ 勾「A04 前往指定坐标」→ 填 x/y → Agent 回 `move_submitted`、任务**不转 10 秒立刻结束**、界面**只有两个输入框**。项目负责人已确认 A04 测试过、确认过，助手据用户确认登记，见 [A04 实机验收记录](A04_MOVETO_LIVE_ACCEPTANCE.md) §5。此项已闭合，不再列为待验。
 4. ~~确认 `next` 的 success/fail 走向~~ —— 当前 `moveto.json` 无 `next`，此项不适用。
 5. 多窗口：跨进程 cave 锁是否阻止双装、解绑时 `TryClose` 与 lease 释放顺序。
 

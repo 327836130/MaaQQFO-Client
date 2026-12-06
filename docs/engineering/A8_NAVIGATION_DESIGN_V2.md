@@ -3,7 +3,8 @@
 - 日期：2026-12-06 19:23 / 基线 `b691b0d7`
 - 状态：`DESIGN_FROZEN`（方案定案，**未施工、未注册 GUI 任务、未真机验收**）
 - 取代关系：本文取代 [A8 导航实施计划](A8_NAVIGATION_PLAN.md) §2 第 4 项「本阶段不做路径拆分」、§3 流程、责任边界段「调度决策留在 Maa Pipeline 可见节点链」、§3 末尾「静态有限链」落地方式；第一批 `NavigationPlanner.cs` / `NavigationSmoke.cs` 的 A/B 级离线断言仍有效。历史条目保留不改。
-- 前置：当前 A04「命令即完成」配置仍为 `LIVE_TEST_PENDING`，最短确认只能由项目负责人点，见 [A04 实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md) §5。本文不产生任何真机 PASS 结论。
+- **构造方式修订（2026-12-06 19:33）**：项目负责人要求「多复用现有各个 custom、以 Pipeline 方式构造」。本文 §2 的调用落点论证与 §3 的 C# 循环骨架，由 [A8 导航 V3：Pipeline 复用构造](A8_NAVIGATION_DESIGN_V3.md) 取代；本文 §1 的业务定案（跨图 / 循环路线 / 容差 / 步长降级 / 不做清单）与 §4–§8 仍有效。
+- 前置：当前 A04「命令即完成」配置**已由项目负责人实测确认**（`LIVE_TEST_PASS`），见 [A04 实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md) §5；A04 是已闭合的可用原子能力，不再列为待办。本文其余内容不产生任何真机 PASS 结论。
 - 约束：不改 `QQFO/P81Agent/P611/P611Cave.cs` / `P611OfflineRun.cs` 两个受保护核心文件；不复制 P611 移动实现；不另建绕过 MaaFramework 的顶层调度系统。架构依据：[总体架构设计方案](../../MaaQQFO_总体架构设计方案_V1.0_20261118.md) :254「允许执行动作内部的有限步骤（如逐路点寻路），但不负责跨任务的总体任务队列」、[P9 总开发任务书](MaaQQFO_Codex_总开发任务书_P9_20261118.md) :121 `QQFO.NavigateRoute`。
 
 ## 1. 用户拍板项（2026-12-06 19:23）
@@ -19,7 +20,7 @@
 | 明确不做 | 自动发现出口、自动解析 `ov_transdesc` 坐标、传送 / NPC 对话（属 A9） |
 | 切图超时 | 独立 `navigation_map_transition_timeout` |
 | 循环路线 | `routes.json` 的 `loop` 执行，`max_cycles` 有界，或由 Maa 停止终止 |
-| A04 最短确认 | 仍由用户本人点，助手不代跑不代标 |
+| A04 状态 | 已由项目负责人实测确认（`LIVE_TEST_PASS`），作为已闭合的原子能力直接复用 |
 
 ## 2. 「调用 A04」的准确含义（术语对齐）
 
@@ -176,5 +177,5 @@ Loop:
 
 - 本文只定案，**没有施工**：未改 C# 代码、未改 `interface.json` / Pipeline、未注册 GUI 任务、未跑 C 级 Maa 停止测试、未跑真机。
 - C 级（Maa Pipeline / 停止传播）与 E 级（用户真机）仍 `LIVE_TEST_PENDING`；离线 smoke 与配置断言一律不标 live PASS。
-- A04 当前配置的最短确认仍待用户本人点，见 [A04 实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md) §5。
+- A04 当前配置已由用户实测确认（`LIVE_TEST_PASS`），导航链直接复用该能力；A8 的 C 级停止测试与 E 级真机验收仍待进行，不与 A04 状态混列。
 - 待施工文件（均属外围）：`NavigationReader.cs`、`NavigationPlanner.cs`、`Program.cs`、`QQFO/P81Resources/navigation/{maps,routes}.json`、`interface.json`、新增导航 smoke 断言。两个 P611 核心文件保持原样。
