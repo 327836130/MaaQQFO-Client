@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "_comment": "A8 V3 导航配置模板。此处是 schema 示例，不是真机路线数据：resource_key / flags_hash / exit_point / entry_point / waypoints 必须由项目负责人在 P7.8 数据补全后填写。填写前跨图与循环任务会拒绝执行（navigation_route_not_found / navigation_map_not_found）；UNCONFIGURED 会让链入口的 R05 直接失配，不会盲投放移动。",
+  "settings": {
+    "step_distance": 1000,
+    "tolerance": 100,
+    "step_timeout_ms": 12000,
+    "map_transition_timeout_ms": 15000,
+    "retry_distances": [1000, 500, 250],
+    "max_waypoints": 64,
+    "max_nodes": 900,
+    "path_budget": 250000
+  },
+  "maps": {
+    "example_map": {
+      "resource_key": "UNCONFIGURED",
+      "flags_hash": "",
+      "name": "示例地图（未配置）",
+      "start_point": { "x": 0, "y": 0 }
+    }
+  },
+  "edges": []
+}

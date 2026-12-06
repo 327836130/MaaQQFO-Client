@@ -1,0 +1,63 @@
+{
+  "Test_C04_NavigateTo": {
+    "action": "Custom",
+    "custom_action": "QQFO_NavigatePlan",
+    "custom_action_param": {},
+    "pre_delay": 0,
+    "post_delay": 0
+  },
+  "Nav_End": { "action": "DoNothing", "pre_delay": 0, "post_delay": 0 },
+  "Nav_Fail_stalled": {
+    "recognition": "Custom", "custom_recognition": "QQFO_CheckPosition",
+    "custom_recognition_param": { "coordinate_space": "world", "x": -1000000, "y": -1000000, "tolerance": 0 },
+    "timeout": 1, "rate_limit": 100, "pre_delay": 0, "post_delay": 0
+  },
+  "Nav_Fail_map_transition_timeout": {
+    "recognition": "Custom", "custom_recognition": "QQFO_CheckPosition",
+    "custom_recognition_param": { "coordinate_space": "world", "x": -1000000, "y": -1000000, "tolerance": 0 },
+    "timeout": 1, "rate_limit": 100, "pre_delay": 0, "post_delay": 0
+  },
+  "Nav_Fail_entry_mismatch": {
+    "recognition": "Custom", "custom_recognition": "QQFO_CheckPosition",
+    "custom_recognition_param": { "coordinate_space": "world", "x": -1000000, "y": -1000000, "tolerance": 0 },
+    "timeout": 1, "rate_limit": 100, "pre_delay": 0, "post_delay": 0
+  },
+  "Nav_Fail_map_mismatch": {
+    "recognition": "Custom", "custom_recognition": "QQFO_CheckPosition",
+    "custom_recognition_param": { "coordinate_space": "world", "x": -1000000, "y": -1000000, "tolerance": 0 },
+    "timeout": 1, "rate_limit": 100, "pre_delay": 0, "post_delay": 0
+  },
+  "Nav_Fail_unreachable": {
+    "recognition": "Custom", "custom_recognition": "QQFO_CheckPosition",
+    "custom_recognition_param": { "coordinate_space": "world", "x": -1000000, "y": -1000000, "tolerance": 0 },
+    "timeout": 1, "rate_limit": 100, "pre_delay": 0, "post_delay": 0
+  },
+  "Nav_Proto_CheckMap": {
+    "recognition": "Custom", "custom_recognition": "QQFO_CheckMap",
+    "custom_recognition_param": { "resource_key": "UNCONFIGURED" },
+    "pre_delay": 0, "post_delay": 0
+  },
+  "Nav_Proto_Reach": {
+    "recognition": "Custom", "custom_recognition": "QQFO_CheckReachable",
+    "custom_recognition_param": { "coordinate_space": "world", "x": -1000000, "y": -1000000 },
+    "pre_delay": 0, "post_delay": 0
+  },
+  "Nav_Proto_Submit": {
+    "action": "Custom", "custom_action": "QQFO_MoveTo",
+    "custom_action_param": { "x": -1000000, "y": -1000000 },
+    "pre_delay": 0, "post_delay": 0
+  },
+  "Nav_Proto_Wait": {
+    "recognition": "Custom", "custom_recognition": "QQFO_CheckPosition",
+    "custom_recognition_param": { "coordinate_space": "world", "x": -1000000, "y": -1000000, "tolerance": 0 },
+    "timeout": 1000, "rate_limit": 100, "pre_delay": 0, "post_delay": 0
+  },
+  "Nav_Proto_Motion1": {
+    "recognition": "Custom", "custom_recognition": "QQFO_CheckMoving",
+    "custom_recognition_param": {}, "post_delay": 90, "pre_delay": 0
+  },
+  "Nav_Proto_Motion2": {
+    "recognition": "Custom", "custom_recognition": "QQFO_CheckMoving",
+    "custom_recognition_param": { "moving": true }, "timeout": 1500, "rate_limit": 100, "pre_delay": 0
+  }
+}

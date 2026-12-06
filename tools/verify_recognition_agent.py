@@ -136,11 +136,22 @@ def agent_session(framework, agent, runtime, scenario, p81=False, window=None, c
         assert bind(framework, 'MaaTaskerBindResource', flag, ptr, ptr)(tasker, resource)
         assert bind(framework, 'MaaTaskerBindController', flag, ptr, ptr)(tasker, controller)
 
-        def run(entry, expected, detail_expected=None, expected_status=3000):
-            task = bind(framework, 'MaaTaskerPostTask', job, ptr, c.c_char_p, c.c_char_p)(tasker, entry, b'{}')
-            assert bind(framework, 'MaaTaskerWait', status, ptr, job)(tasker, task) == expected_status, (scenario, entry)
+        def run(entry, expected, detail_expected=None, expected_status=3000, param=None, probe=None):
+            payload = b'{}' if param is None else (param if isinstance(param, bytes) else param.encode('utf-8'))
+            task = bind(framework, 'MaaTaskerPostTask', job, ptr, c.c_char_p, c.c_char_p)(tasker, entry, payload)
+            task_status = bind(framework, 'MaaTaskerWait', status, ptr, job)(tasker, task)
+            if expected_status is not None:
+                assert task_status == expected_status, (scenario, entry, task_status)
+            seen = None
+            if probe is not None:
+                latest = bind(framework, 'MaaTaskerGetLatestNode', flag, ptr, c.c_char_p, c.POINTER(job))
+                seen = {}
+                for name in probe:
+                    node = job()
+                    seen[name.decode() if isinstance(name, bytes) else name] = bool(
+                        latest(tasker, name if isinstance(name, bytes) else name.encode(), c.byref(node)) and node.value)
             if expected is None:
-                return
+                return (task_status, seen) if probe is not None else None
             get_node = bind(framework, 'MaaTaskerGetLatestNode', flag, ptr, c.c_char_p, c.POINTER(job))
             node = job()
             assert get_node(tasker, expected, c.byref(node)) and node.value, (scenario, expected)
@@ -242,6 +253,7 @@ def p81_smoke(runtime, agent):
     pipeline.mkdir(parents=True)
     (pipeline / 'p81.json').write_text(json.dumps(graph), encoding='utf-8')
     shutil.copyfile(resources.with_name('moveto.json'), pipeline / 'moveto.json')
+    shutil.copyfile(resources.with_name('navigate.json'), pipeline / 'navigate.json')
     with os.add_dll_directory(str(runtime)):
         framework = c.CDLL(str(runtime / 'MaaFramework.dll'))
         with agent_session(framework, agent, runtime, '', p81=True) as (run, stop):

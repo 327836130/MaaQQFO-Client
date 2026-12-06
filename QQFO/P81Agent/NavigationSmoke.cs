@@ -104,5 +104,6 @@ internal static class NavigationSmoke
         Check(failed.Reason is not null && failed.Distance is > 0, "failure carries reason and measured distance");
 
         Console.WriteLine($"NavigationSmoke PASS {_checks} checks");
+        NavigationV3Smoke.Run();
     }
 }

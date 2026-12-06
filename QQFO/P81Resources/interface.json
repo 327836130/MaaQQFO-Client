@@ -53,9 +53,22 @@
     {"name": "R16 对话状态", "entry": "Test_R16_CheckDialogue", "option": ["R16_filter"]},
     {"name": "R17 任务缓存诊断", "entry": "Test_R17_FindDialogueOption", "option": ["R17_filter"]},
     {"name": "P8.3.1 自有进程 Action 测试", "entry": "Test_P831_ActionFixture"},
-    {"name": "A04 前往指定坐标", "entry": "Test_A04_MoveTo", "option": ["A04_target"]}
+    {"name": "A04 前往指定坐标", "entry": "Test_A04_MoveTo", "option": ["A04_target"]},
+    {"name": "C04 导航到目标", "entry": "Test_C04_NavigateTo", "option": ["C04_target"]}
   ],
   "option": {
+    "C04_target": {
+      "type": "input",
+      "inputs": [
+        {"name": "route_id", "label": "路线 ID（与 x/y 二选一）", "default": " ", "pipeline_type": "string"},
+        {"name": "x", "label": "目标世界 X（与路线 ID 二选一）", "default": " ", "pipeline_type": "string"},
+        {"name": "y", "label": "目标世界 Y（与路线 ID 二选一）", "default": " ", "pipeline_type": "string"},
+        {"name": "map_key", "label": "目标地图键（可选；跨图需先配置 maps.json）", "default": " ", "pipeline_type": "string"}
+      ],
+      "pipeline_override": {
+        "Test_C04_NavigateTo": {"custom_action_param": {"route_id": "{route_id}", "x": "{x}", "y": "{y}", "map_key": "{map_key}"}}
+      }
+    },
     "A04_target": {
       "type": "input",
       "inputs": [

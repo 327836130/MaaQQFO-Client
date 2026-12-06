@@ -78,7 +78,7 @@ internal static class Program
             var server = MaaAgentServer.Current.WithIdentifier(identifier);
             foreach (var name in new[] { "QQFO_FindClients", "QQFO_FindCharacters", "QQFO_CheckBinding", "QQFO_GameReady", "QQFO_P81Probe", "QQFO_P81Timing", "QQFO_P81Controller" }.Concat(CharacterReader.PerceptionNames))
                 server.Register(name, new Recognition(session));
-            foreach (var name in new[] { "QQFO_SelectCharacter", "QQFO_BindCharacter", "QQFO_UnbindCharacter", "QQFO_P81ProbeAction", ActionFixture.Name, "QQFO_MoveTo" })
+            foreach (var name in new[] { "QQFO_SelectCharacter", "QQFO_BindCharacter", "QQFO_UnbindCharacter", "QQFO_P81ProbeAction", ActionFixture.Name, "QQFO_MoveTo", "QQFO_NavigatePlan" })
                 server.Register(name, new AgentAction(session));
             server.StartUp();
             Console.WriteLine("P81_READY");
@@ -283,6 +283,7 @@ internal sealed class AgentAction(AbilitySession session) : IMaaCustomAction
                     () => MaaCallbackAccess.Stopping(context),
                     ctx => session.Submit(ctx.ControllerHwnd, actionParam,
                         () => MaaCallbackAccess.Stopping(context))),
+                "QQFO_NavigatePlan" => NavigatePlan(context, args.NodeName, actionParam),
                 _ => new AbilityResult(false, "unknown_ability")
             };
             string? scope = args.ActionName == "QQFO_MoveTo"
@@ -292,5 +293,97 @@ internal sealed class AgentAction(AbilitySession session) : IMaaCustomAction
             return result.Success;
         }
         catch (Exception e) { Console.Error.WriteLine(e); Console.WriteLine($"info: {args.ActionName}：执行失败（{e.GetType().Name}）"); return false; }
+    }
+
+    // A8 V3 C04: a thin planning action. Pure configuration/geometry computation plus one
+    // Pipeline override; it never posts a move, never polls a position and never waits.
+    // Every judgement and every submission stays in Maa nodes (R03/R04/R05/R06/R08/R15/A04).
+    private AbilityResult NavigatePlan<T>(T context, string nodeName, string? parameter) where T : IMaaContext
+    {
+        if (MaaCallbackAccess.Stopping(context)) return new(false, "navigation_cancelled");
+        if (!NavigationPlanRequest.TryParse(parameter, out var request, out var parseStatus))
+            return new(false, parseStatus);
+        if (!NavigationConfig.TryLoad(request!.NavigationDir, out var config, out var configStatus))
+            return new(false, configStatus);
+        var start = ResolveStart(request, config!, Adapter.ControllerWindow(context),
+            out var startStatus, out var currentMapKey);
+        if (start is null || currentMapKey is null) return new(false, startStatus);
+
+        try
+        {
+            var plan = NavigationPipeline.Build(config!, request, start, currentMapKey);
+            // C-level verification (tools/verify_a8_navigate_agent.py): the injected
+            // nodes ARE executed by Maa and the chain's failure propagates to the task.
+            // Note: MaaTaskerGetLatestNode does not record recognition-failed nodes, so
+            // an unbound offline run must be checked through Agent callback logs.
+            if (!context.OverridePipeline(plan.PipelineJson)) return new(false, "navigation_pipeline_rejected");
+            if (!context.OverrideNext(nodeName, [plan.Entry])) return new(false, "navigation_next_rejected");
+            return new(true, "navigation_plan_ready", new
+            {
+                plan.Entry, plan.Summary, nodeCount = plan.Summary["nodes"]?.GetValue<int>() ?? 0,
+                pipeline = plan.PipelineJson
+            });
+        }
+        catch (NavigationPlanException error) { return new(false, error.Status); }
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
+        {
+            return new(false, "navigation_plan_invalid");
+        }
+    }
+
+    private NavigationPoint? ResolveStart(NavigationPlanRequest request, NavigationConfig config, long? controller,
+        out string status, out string? currentMapKey)
+    {
+        status = "navigation_invalid_parameter";
+        currentMapKey = request.FromMap;
+        if (request.FromX is { } x && request.FromY is { } y)
+        {
+            currentMapKey ??= DefaultMapKey(config);
+            if (currentMapKey is null || !config.Maps.ContainsKey(currentMapKey))
+            {
+                status = "navigation_map_not_found";
+                return null;
+            }
+            status = "navigation_start_explicit";
+            return new(x, y);
+        }
+
+        // No explicit start: one read-only snapshot of the bound character. This is a
+        // planning input only; chain execution and all judgements remain Maa nodes.
+        var position = session.Sense(controller, "QQFO_CheckPosition", "{}");
+        if (!position.Success) { status = position.Status; return null; }
+        var map = session.Sense(controller, "QQFO_CheckMap", "{}");
+        if (!map.Success) { status = map.Status; return null; }
+        try
+        {
+            using var positionJson = JsonDocument.Parse(JsonSerializer.Serialize(position.Data, Adapter.Json));
+            var payload = positionJson.RootElement.TryGetProperty("result", out var inner) ? inner : positionJson.RootElement;
+            var world = payload.GetProperty("world");
+            var origin = new NavigationPoint(world.GetProperty("x").GetInt32(), world.GetProperty("y").GetInt32());
+            using var mapJson = JsonDocument.Parse(JsonSerializer.Serialize(map.Data, Adapter.Json));
+            var mapPayload = mapJson.RootElement.TryGetProperty("result", out var mapInner) ? mapInner : mapJson.RootElement;
+            var resourceKey = mapPayload.GetProperty("resourceKey").GetString();
+            var matched = config.Maps.FirstOrDefault(entry =>
+                entry.Value.ResourceKey.Equals(resourceKey, StringComparison.OrdinalIgnoreCase));
+            if (matched.Value is null || resourceKey is null)
+            {
+                status = "navigation_map_not_found";
+                return null;
+            }
+            currentMapKey = matched.Key;
+            status = "navigation_start_sensed";
+            return origin;
+        }
+        catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            status = "navigation_start_unavailable";
+            return null;
+        }
+    }
+
+    private static string? DefaultMapKey(NavigationConfig config)
+    {
+        var withStart = config.Maps.FirstOrDefault(entry => entry.Value.StartPoint is not null);
+        return withStart.Value is not null ? withStart.Key : config.Maps.Keys.FirstOrDefault();
     }
 }

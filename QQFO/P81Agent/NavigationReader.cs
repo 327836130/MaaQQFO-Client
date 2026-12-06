@@ -80,4 +80,60 @@ internal sealed partial class CharacterReader
         }
         return false;
     }
+
+    // A8 V3: same A* model as Search, but returns the reconstructed cell path.
+    // Pure computation over a caller-supplied flags snapshot; no memory reads here.
+    // null = node budget exhausted, false = unreachable, true = path found.
+    internal static bool? TryFindPath(byte[] flags, int width, int height, WorldPoint from, WorldPoint to,
+        int budget, out List<WorldPoint> path)
+    {
+        path = [];
+        bool Open(int x, int y) => x >= 0 && y >= 0 && x < width && y < height && (flags[y * width + x] & 0xa0) == 0;
+        if (!Open(from.X, from.Y) || !Open(to.X, to.Y)) return false;
+        int Estimate(int x, int y)
+        {
+            var dx = Math.Abs(x - to.X); var dy = Math.Abs(y - to.Y);
+            return 10 * Math.Max(dx, dy) + 4 * Math.Min(dx, dy);
+        }
+        var start = from.Y * width + from.X;
+        var goal = to.Y * width + to.X;
+        var queue = new PriorityQueue<(int Cell, int Cost), int>();
+        var costs = new Dictionary<int, int> { [start] = 0 };
+        var parents = new Dictionary<int, int> { [start] = start };
+        queue.Enqueue((start, 0), Estimate(from.X, from.Y));
+        while (queue.TryDequeue(out var here, out _))
+        {
+            if (here.Cell == goal)
+            {
+                for (var cell = goal; ; cell = parents[cell])
+                {
+                    path.Add(new WorldPoint(cell % width, cell / width));
+                    if (cell == start) break;
+                }
+                path.Reverse();
+                return true;
+            }
+            if (here.Cost != costs[here.Cell]) continue;
+            if (costs.Count > budget) return null;
+            var x = here.Cell % width; var y = here.Cell / width;
+            for (var dy = -1; dy <= 1; dy++)
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    var nx = x + dx; var ny = y + dy;
+                    var diagonal = dx != 0 && dy != 0;
+                    if ((dx == 0 && dy == 0) || !Open(nx, ny) || (diagonal && (!Open(nx, y) || !Open(x, ny)))) continue;
+                    var next = ny * width + nx;
+                    var cost = here.Cost + (diagonal ? 14 : 10);
+                    if (costs.TryGetValue(next, out var old) && old <= cost) continue;
+                    costs[next] = cost;
+                    parents[next] = here.Cell;
+                    queue.Enqueue((next, cost), cost + Estimate(nx, ny));
+                }
+        }
+        return false;
+    }
+
+    // Local, bounded connectivity check between two cut points (V2 §4 lightweight check).
+    internal static bool? LocallyConnected(byte[] flags, int width, int height, WorldPoint from, WorldPoint to, int budget = 4096) =>
+        TryFindPath(flags, width, height, from, to, budget, out _);
 }
