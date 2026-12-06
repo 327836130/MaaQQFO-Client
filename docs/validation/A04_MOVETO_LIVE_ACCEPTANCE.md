@@ -38,19 +38,10 @@
 - **能力结论**：`QQFO_MoveTo` 在真实 QQ幻想客户端中完成「绑定 → 安装 cave → 接收世界坐标 → 投放移动请求 → 角色实际位移 → 到达目标」的完整链路，`LIVE_TEST_PASS`。
 - **到达证据**来自 `QQFO_CheckPosition`（R06）对 `Role+0x23EC/0x23F0` 的实际读值，不是 `MoveTo` 自报。`move_submitted` 仅表示请求已投放。
 - **如实记录的反例**：前两次较远目标投放成功但未观察到位移，10 秒后复核超时。这证明「投放成功 ≠ 一定移动 ≠ 已到达」；A8 导航必须处理停滞/不可达，不能把 `move_submitted` 当作移动完成。
-- **配置差异**：实测时 `moveto.json` 含 `Test_A04_MoveTo → Test_A04_MoveTo_Check(timeout 10000)`，`A04_target` 带 `tolerance` 输入框。2026-12-06 17:04 起 A04 改为「命令即完成」（只有 `Test_A04_MoveTo`、无 next、无容差输入）。**当前配置的任务级 GUI 行为已于 2026-12-06 18:44 由项目负责人确认「投放后立刻结束」**（见 §5）；底层 `QQFO_MoveTo` 后端、`P611Cave.cs`、`P611OfflineRun.cs` 未变，能力结论不受影响。
+- **配置差异**：实测时 `moveto.json` 含 `Test_A04_MoveTo → Test_A04_MoveTo_Check(timeout 10000)`，`A04_target` 带 `tolerance` 输入框。2026-12-06 17:04 起 A04 改为「命令即完成」（只有 `Test_A04_MoveTo`、无 next、无容差输入），**当前 A04 任务级配置属 `LIVE_TEST_PENDING`**；但底层 `QQFO_MoveTo` 后端、`P611Cave.cs`、`P611OfflineRun.cs` 未变，能力结论不受影响。
 - **未覆盖范围**：多窗口并发双装、解绑时 cave 卸载/lease 释放、地图切换后移动、任务中途 Maa 停止、长时间多次连续投放、非管理员权限、不同客户端版本。这些均未在本次日志中出现，不标 PASS。
 - 本记录不产生「P611 原始独立实现成果外推」的结论，也不把离线 fixture 结果当作真实游戏验收。
 
 ## 4. 复现入口（仅供参考，本次未复跑）
 
 管理员启动 p83 包 `MFAAvalonia.exe` → 选 QQ幻想 Win32 controller → A01 → A02 → 勾选「A04 前往指定坐标」→ 填 x/y → 观察 Agent stdout 的 `QQFO_MoveTo` JSON；若要判到达，需自行在别的 Pipeline 显式挂 `QQFO_CheckPosition` 复核节点（当前 A04 不挂）。
-
-## 5. 当前配置的任务级 GUI 行为补充确认（2026-12-06 18:44）
-
-- **确认人 / 方式**：项目负责人在对话中明确确认，原文「当前 A04 无复核节点配置在 GUI 里投放后立刻结束确认，这个已经确认」。按验收清单约定，验收状态只能由用户确认，故本项由助手据用户确认登记，非助手自判。
-- **状态**：`LIVE_TEST_PASS — user-confirmed GUI task-level behavior`（当前 A04 Pipeline 配置的任务级行为）。
-- **确认范围（严格）**：`pipeline/moveto.json` 只有 `Test_A04_MoveTo`、无 `next`、无 recognition / timeout / 容差输入时，在 MFAAvalonia GUI 中投放 x/y 后**任务立刻结束**，不再等待、不再走任何复核节点。
-- **不在本次确认范围内**：本次投放后角色是否位移、是否到达目标（§2 的到达证据来自 00:47 旧配置 + `QQFO_CheckPosition`，不是本次确认）；00:47 日志属于 17:04 改资源**之前**的带 Check 节点配置，未被重跑；多窗口双装、解绑卸载、地图切换后移动、任务中途 Maa 停止、长时间连续投放等实机场景仍未覆盖。
-- **证据性质**：用户 GUI 观察确认，本轮**无新增日志文件**、未复跑实机、未修改任何代码或 Pipeline 资源。相关状态文档与台账按此口径同步，历史条目不改写。
-- **对 A8 的约束**：A04 节点返回 `true` 即代表「投放完成」且链在此终止，Maa 不会再给任何到达语义。因此导航链**不得**把 A04 的 `next` 当作「已到路点」的传递条件；每个路点的到达判定必须由导航逻辑自己显式调用 R06 `QQFO_CheckPosition`（带目标 x/y 与容差）完成，再决定下一个投放。这正是 C04 动作内部有界循环要解决的问题。

@@ -79,7 +79,7 @@ P6.12-C 后续以当前源码 Release 构建及实际功能分别记录。617e0a
 
 - 分支 `phase/A0-inventory` @ `de129776`，本地与远端一致；工作区无未提交修改。恢复顺序：`git status` → `git branch --show-current` → `git log` → [ROADMAP](ROADMAP.md) / [PROGRESS](PROGRESS.md) / [BLOCKERS](BLOCKERS.md) / [EVIDENCE_MATRIX](../validation/EVIDENCE_MATRIX.md) / [工程接续审计](WORKBUDDY_PROJECT_AUDIT.md)。
 - **A04 / `QQFO_MoveTo` 已由项目负责人实机验收通过**（`PASS — User-confirmed live functional acceptance`）。完整证据、版本边界与未覆盖范围见 [A04 实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md)；上层调用契约见 [A04_MOVETO_CONTRACT.md](A04_MOVETO_CONTRACT.md)。上文 `executor_unavailable` / `NOT_VERIFIED` 为历史状态，不得再作为当前结论。
-- 原始日志在 `outputs/p83/MaaQQFO-P8.3-read-only-win-x64/logs/log-20261206.log`（未入库）；00:47 段落含绑定、三次投放、逐帧位置与到达，属 17:04 改资源**之前**的旧配置。当前 A04 资源（17:04 起无复核节点）的任务级 GUI 行为「投放后立刻结束」已由项目负责人于 2026-12-06 18:44 确认，**不再是待验项**；后端代码未变，本次确认不含位移/到达断言。见 [A04 实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md) §5。
+- 原始日志在 `outputs/p83/MaaQQFO-P8.3-read-only-win-x64/logs/log-20261206.log`（未入库）；00:47 段落含绑定、三次投放、逐帧位置与到达。当前 A04 资源（17:04 起无复核节点）属 `LIVE_TEST_PENDING`，后端代码未变。
 - **受保护文件**：`QQFO/P81Agent/P611/P611Cave.cs`、`P611OfflineRun.cs` 只读，禁止格式化/重构/改代码；每轮开始与结束记录 SHA-256。本轮开始指纹见审计报告 §0。
 - 下一阶段 A8 导航：复用已通过的 MoveTo、既有网格 A*（`QQFO/P81Agent/NavigationReader.cs`）与 `QQFO_CheckPosition`，调度留在 Maa Pipeline 层；计划见 [A8_NAVIGATION_PLAN.md](A8_NAVIGATION_PLAN.md)。E 级真机验收由项目负责人执行，助手不代跑、不代标 PASS。
 - 已知遗留：端到端回归 teardown 抛 `OSError 0xe06d7363`（业务断言全过后）；`interface.json` name/version 仍 `P6.12 / 0.3.2`；`tools/build_p81.ps1` 依赖已删 fixture；PR #1 独立复核 pending。
