@@ -91,3 +91,4 @@ P6.12 [本地 x86 和 PE32 验证](P612_X86_LOCAL_ANALYSIS.md) 覆盖字节数�
 | 当前 A04 Pipeline 配置 | `QQFO/P81Resources/pipeline/moveto.json` | **`LIVE_TEST_PASS`（用户实测确认）**：17:04 起「命令即完成」配置已在 GUI 按最短流程确认——投放后任务立刻结束、无等待无复核节点、界面只有两个输入框。见 [A04 实机验收记录](A04_MOVETO_LIVE_ACCEPTANCE.md) §5。00:47 日志属旧配置，仅作历史证据 |
 | 工程接续审计 | [WORKBUDDY_PROJECT_AUDIT.md](../engineering/WORKBUDDY_PROJECT_AUDIT.md) | 架构、git 状态、能力分级、阻塞、核心文件 SHA-256 |
 | A8 导航 | [A8_NAVIGATION_PLAN.md](../engineering/A8_NAVIGATION_PLAN.md) | `IN_PROGRESS`；能力盘点、分层测试与未覆盖范围 |
+| A8 V3 施工与 C 级离线验证 | [A8_V3_C_LEVEL_EVIDENCE.md](A8_V3_C_LEVEL_EVIDENCE.md) | `OFFLINE_PASS`：Release 0 错误 0 警告、91 项纯计算断言、300 节点链 / `next` 候选 / 长链停止、规划动作 `QQFO_NavigatePlan` 运行时链注入端到端（21 次 R15 回调、失败传播 status=4000）。**E 级真机未验、真机路线数据未填**，不产生任何 live PASS |

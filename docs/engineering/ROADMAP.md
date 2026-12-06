@@ -35,8 +35,8 @@ P6.12 专项：自有 x86 周期线程移动和 Maa 自动验证已通过。完�
 | A04 / `QQFO_MoveTo` | **`PASS — User-confirmed live functional acceptance`**（`LIVE_TEST_PASS`） | [实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md)，接口契约 [A04_MOVETO_CONTRACT.md](A04_MOVETO_CONTRACT.md) |
 | A4 当前 A04 任务配置（17:04 起「命令即完成」） | **`LIVE_TEST_PASS`**（用户实测确认） | 项目负责人已按最短流程确认：投放后任务立刻结束、无复核节点、界面只有两个输入框。见 [A04 实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md) §5 |
 | A7 | `IN_PROGRESS`（历史 C++ Agent 六项 recognition 为离线证据；当前 C# Agent 走 `QQFO_*` 命名） | [STAGE_A7_REVIEW.md](../validation/STAGE_A7_REVIEW.md) |
-| A8 | `IN_PROGRESS`（由 NOT_STARTED 推进） | [A8 实施计划](A8_NAVIGATION_PLAN.md)、[工程接续审计](WORKBUDDY_PROJECT_AUDIT.md) |
+| A8 | `IN_PROGRESS`（V3 已施工，C 级离线通过；E 级真机与真机路线数据待项目负责人） | [A8 V3 设计](A8_NAVIGATION_DESIGN_V3.md)、[施工与 C 级离线证据](../validation/A8_V3_C_LEVEL_EVIDENCE.md)、[A8 实施计划](A8_NAVIGATION_PLAN.md)、[工程接续审计](WORKBUDDY_PROJECT_AUDIT.md) |
 | A9–A12 | `NOT_STARTED` | 保持原表 |
 | P8.3 对话选项 / 业务 Action / 综合 Pipeline | `BLOCKED`（保留独立任务状态） | [P83_ACCEPTANCE.md](../validation/P83_ACCEPTANCE.md) |
 
-基线：`phase/A0-inventory` @ `de129776`，本地与远端一致。P611 两个核心文件保持原样、只读。
+历史基线：`phase/A0-inventory` @ `de129776`（记录时点）；后续提交见 `git log`。P611 两个核心文件保持原样、只读。

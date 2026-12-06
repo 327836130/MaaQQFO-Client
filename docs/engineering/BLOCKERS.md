@@ -19,8 +19,8 @@ P6.12 尚缺跨进程 Code Cave、指令改写与外部地址配置的实现与�
 ## 2026-12-06 状态修订（新增记录，历史条目保留）
 
 - **已解除**：上条「跨进程 Code Cave / executor_unavailable」阻塞。`QQFO_MoveTo` 已在真实客户端实机通过（`PASS — User-confirmed live functional acceptance`），见 [A04 实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md)。该结论不改写历史条目本身。
-- **仍开放（前两项为当前主要阻塞，第 3 项为未覆盖范围提醒）**：
-  1. A8 导航调度闭环未实现：已有 `NavigationReader.Search` 网格 A* 与 `QQFO_CheckReachable`（仅布尔），缺导航请求模型、分段/重规划、有界重试与导航级取消。见 [A8 实施计划](A8_NAVIGATION_PLAN.md)。
+- **仍开放（第 1 项为当前主要阻塞，第 3 项为未覆盖范围提醒）**：
+  1. A8 V3 已按 [设计](A8_NAVIGATION_DESIGN_V3.md) 施工并完成 C 级离线验证（91 项纯计算断言、300 节点链 / next 候选 / 长链停止、规划动作运行时链注入端到端），见 [施工与 C 级离线证据](../validation/A8_V3_C_LEVEL_EVIDENCE.md)。**剩余阻塞**：E 级真机验收、`maps.json` / `routes.json` 真机数据补全、网格吸附接入、深层 `next` 回退语义、运行时几百节点注入压测、p83 包未覆盖。
   2. `verify_recognition_agent.py --p81` 业务断言全过后的 teardown 固定抛 `OSError WinError 0xe06d7363`；p82/p83 两套 runtime 一致，未做干净基线对照，脚本未跑到退出码 0。
   3. 当前 A04 任务配置（17:04 起无复核节点）已由项目负责人实测确认、不再是阻塞；多窗口双装、解绑卸载、地图切换后移动、任务中途停止等实机场景仍未覆盖，保持开放。
 - P8.3 对话选项归属、六项注入型 Action、两个综合入口；A1 独立复核；A6 live C1 读取错误 5；B3 NuGet 门禁 —— 均保持原有阻塞状态，未因本次登记解除。
