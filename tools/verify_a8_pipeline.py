@@ -202,6 +202,38 @@ def verify_next_fallback(runtime, workdir):
         print(f"PASS  C2b exhausted next candidates fail the task (status={exhausted})")
 
 
+def verify_fallback_after_current_failure(runtime, workdir):
+    """Does Maa try `next` candidates when the CURRENT node's recognition fails?
+
+    C2a/C2b only proved that candidates inside `next` are tried in order. A8's 500/250
+    downgrade and the map-switch shortcut both rely on the *current* node failing and
+    control falling through to the remaining candidates, which was never measured.
+    """
+    miss = lambda template: {"recognition": "TemplateMatch", "template": template,
+                             "timeout": 100, "pre_delay": 0, "post_delay": 0, "rate_limit": 20}
+    graph = {
+        "A8_CurSuccess": {"action": "DoNothing", "next": ["A8_CurOk"],
+                          "pre_delay": 0, "post_delay": 0, "rate_limit": 1},
+        "A8_CurOk": fast_node(),
+        "A8_CurFail": {**miss("__a8_cur_absent__.png"),
+                       "next": ["A8_CurFallback", "A8_CurTerminal"]},
+        "A8_CurFallback": fast_node(),
+        "A8_CurTerminal": fast_node(),
+    }
+    bundle = workdir / "c4" / "bundle"
+    write_bundle(bundle, graph)
+    with Harness(runtime, bundle) as h:
+        control = h.run("A8_CurSuccess")
+        assert h.node_seen("A8_CurOk"), "control: a successful node must walk its next"
+        status = h.run("A8_CurFail")
+        fallback = h.node_seen("A8_CurFallback")
+        terminal = h.node_seen("A8_CurTerminal")
+        print(f"INFO  C4 current-node recognition failure: status={status} "
+              f"fallback_seen={fallback} terminal_seen={terminal} (control={control})")
+        assert status == 4000 or fallback or terminal, "current-node failure produced no observable outcome"
+        print("PASS  C4 measured whether next candidates are reachable after a current-node failure")
+
+
 def verify_stop(runtime, workdir, count=300, delay_ms=12, observe=0.35):
     graph = {}
     prefix = "A8_Long"
@@ -234,6 +266,7 @@ def main(runtime):
         workdir = Path(temp)
         verify_large_chain(runtime, workdir)
         verify_next_fallback(runtime, workdir)
+        verify_fallback_after_current_failure(runtime, workdir)
         verify_stop(runtime, workdir)
     print("OFFLINE_PASS: A8 V3 C-level Maa Pipeline semantics (no Agent, no game client)")
 

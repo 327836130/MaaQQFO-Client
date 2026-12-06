@@ -61,9 +61,9 @@
       "type": "input",
       "inputs": [
         {"name": "route_id", "label": "路线 ID（与 x/y 二选一）", "default": " ", "pipeline_type": "string"},
-        {"name": "x", "label": "目标世界 X（与路线 ID 二选一）", "default": " ", "pipeline_type": "string"},
-        {"name": "y", "label": "目标世界 Y（与路线 ID 二选一）", "default": " ", "pipeline_type": "string"},
-        {"name": "map_key", "label": "目标地图键（可选；跨图需先配置 maps.json）", "default": " ", "pipeline_type": "string"}
+        {"name": "x", "label": "目标世界 X（与路线 ID 二选一）", "default": "8884", "pipeline_type": "string"},
+        {"name": "y", "label": "目标世界 Y（与路线 ID 二选一）", "default": "2712", "pipeline_type": "string"},
+        {"name": "map_key", "label": "目标地图名（留空=当前图；跨图填「龙城南郊」）", "default": "龙城南郊", "pipeline_type": "string"}
       ],
       "pipeline_override": {
         "Test_C04_NavigateTo": {"custom_action_param": {"route_id": "{route_id}", "x": "{x}", "y": "{y}", "map_key": "{map_key}"}}

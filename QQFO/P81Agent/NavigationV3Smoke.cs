@@ -24,14 +24,14 @@ internal static class NavigationV3Smoke
                        "max_waypoints":64,"max_nodes":900,"path_budget":250000},
           "maps": {
             "map_a": {"resource_key":"res_a","flags_hash":"h","name":"A","start_point":{"x":0,"y":0}},
-            "map_b": {"resource_key":"res_b","flags_hash":"h","name":"B"},
+            "map_b": {"flags_hash":"h","name":"B"},
             "map_c": {"resource_key":"res_c","flags_hash":"h","name":"C"}
           },
           "edges": [
-            {"from_map":"map_a","to_map":"map_b","resource_key":"res_b","flags_hash":"h",
-             "exit_point":{"x":1000,"y":0},"entry_point":{"x":100,"y":100},"transition_timeout_ms":5000},
-            {"from_map":"map_b","to_map":"map_c","resource_key":"res_c","flags_hash":"h",
-             "exit_point":{"x":2000,"y":0},"entry_point":{"x":200,"y":200},"transition_timeout_ms":5000}
+            {"from_map":"map_a","to_map":"map_b","flags_hash":"h",
+             "exit_point":{"x":1000,"y":0},"transition_timeout_ms":5000},
+            {"from_map":"map_b","to_map":"map_c","flags_hash":"h",
+             "exit_point":{"x":2000,"y":0},"transition_timeout_ms":5000}
           ]
         }
         """;
@@ -45,6 +45,25 @@ internal static class NavigationV3Smoke
              "cycle_timeout_ms":180000,"step_timeout_ms":12000,"step_distance":1000,"tolerance":100,
              "waypoints":[{"x":1500,"y":0,"hold_ms":0,"tag":"gate"},
                           {"x":1500,"y":500,"hold_ms":0,"tag":"corner"}]}
+          ]
+        }
+        """;
+
+    // First live dataset supplied by the project owner (2026-12-06). Kept here as a
+    // pure offline assertion so the shipped maps.json shape can never drift silently.
+    private const string LiveMaps = """
+        {
+          "version": 1,
+          "settings": {"step_distance":1000,"tolerance":100,"step_timeout_ms":12000,
+                       "map_transition_timeout_ms":15000,"retry_distances":[1000,500,250],
+                       "max_waypoints":64,"max_nodes":900,"path_budget":250000},
+          "maps": {
+            "龙城": {"resource_key":"qw0007","name":"龙城"},
+            "龙城南郊": {"name":"龙城南郊"}
+          },
+          "edges": [
+            {"from_map":"龙城","to_map":"龙城南郊",
+             "exit_point":{"x":5500,"y":7000},"transition_timeout_ms":15000}
           ]
         }
         """;
@@ -170,14 +189,53 @@ internal static class NavigationV3Smoke
             Check(referenced.Contains("Nav_End"), "chain reaches the success terminal");
             Check(Acyclic(nodes, plan.Entry), "generated chain is acyclic");
 
-            // ---- Cross-map and loop expansion ------------------------------------
-            var cross = NavigationPipeline.Build(config, Parse("""{"x":300,"y":300,"map_key":"map_c","from_x":0,"from_y":0,"from_map":"map_a"}"""),
+            // ---- Cross-map (one hop + runtime replan) and loop expansion ----------
+            Check(config.Edges.Count == 2 && config.Edges.All(e => e.ExitPoint.X > 0),
+                  "edges load with exit_point only, no fixed entry_point");
+            var cross = NavigationPipeline.Build(config, Parse("""{"x":300,"y":300,"map_key":"map_b","from_x":0,"from_y":0,"from_map":"map_a"}"""),
                 new(0, 0), "map_a");
             using var crossDoc = JsonDocument.Parse(cross.PipelineJson);
-            Check(cross.Summary["hops"]?.GetValue<int>() == 2, "cross-map plan records two hops");
+            Check(cross.Summary["hops"]?.GetValue<int>() == 1, "cross-map plan records one hop");
+            Check(cross.Summary["replan_pending"]?.GetValue<bool>() == true,
+                  "cross-map plan defers the final leg to a runtime replan");
+            Check(crossDoc.RootElement.EnumerateObject().Any(x => x.Name.EndsWith("_SwitchProbe", StringComparison.Ordinal)),
+                  "exit waypoints carry a short map-switch probe");
             Check(crossDoc.RootElement.EnumerateObject().Any(x => x.Name.EndsWith("_WaitMap", StringComparison.Ordinal)),
                   "cross-map chain contains R05 map-transition waits");
+            Check(crossDoc.RootElement.EnumerateObject().Any(x => x.Name.EndsWith("_Replan", StringComparison.Ordinal)),
+                  "cross-map chain ends at a runtime replan action");
+            var replanNode = crossDoc.RootElement.EnumerateObject()
+                .First(x => x.Name.EndsWith("_Replan", StringComparison.Ordinal)).Value;
+            var replanParam = replanNode.GetProperty("custom_action_param");
+            Check(replanNode.GetProperty("custom_action").GetString() == "QQFO_NavigatePlan" &&
+                  replanParam.GetProperty("replan").GetBoolean() &&
+                  replanParam.GetProperty("map_key").GetString() == "map_b" &&
+                  replanParam.GetProperty("x").GetInt32() == 300,
+                  "replan node carries goal x/y, map_key and the replan flag");
+            Check(crossDoc.RootElement.EnumerateObject().Any(x =>
+                      x.Value.TryGetProperty("custom_recognition_param", out var p) &&
+                      p.TryGetProperty("map_name", out var name) && name.GetString() == "B"),
+                  "maps without resource_key are judged by live map name via R05");
             Check(Acyclic(crossDoc.RootElement, cross.Entry), "cross-map chain is acyclic");
+            Check(StatusOf(() => NavigationPipeline.Build(config,
+                      Parse("""{"x":300,"y":300,"map_key":"map_c","from_x":0,"from_y":0,"from_map":"map_a"}"""),
+                      new(0, 0), "map_a")) == "navigation_multi_hop_unsupported",
+                  "multi-hop is refused instead of guessing a landing");
+
+            // Runtime second planning: the start is the sensed landing, not a configured point.
+            var replan = NavigationPipeline.Build(config,
+                Parse("""{"replan":true,"x":300,"y":300,"map_key":"map_b"}"""), new(1234, 567), "map_b");
+            Check(replan.Summary["mode"]?.GetValue<string>() == "replan" &&
+                  replan.Summary["from"]?.GetValue<string>() == "1234,567",
+                  "replan builds the final leg from the live sensed position");
+            using var replanDoc = JsonDocument.Parse(replan.PipelineJson);
+            Check(replanDoc.RootElement.EnumerateObject().Any(x =>
+                      x.Value.TryGetProperty("custom_action", out var a) && a.GetString() == "QQFO_MoveTo"),
+                  "replan chain contains A04 submissions");
+            Check(Acyclic(replanDoc.RootElement, replan.Entry), "replan chain is acyclic");
+            Check(StatusOf(() => NavigationPipeline.Build(config,
+                      Parse("""{"replan":true,"x":1,"y":2,"map_key":"map_b"}"""), new(0, 0), "map_a"))
+                  == "navigation_map_mismatch", "replan on the wrong map fails before any submission");
 
             var loop = NavigationPipeline.Build(config, Parse("""{"route_id":"patrol","from_x":0,"from_y":0,"from_map":"map_a"}"""),
                 new(0, 0), "map_a");
@@ -193,6 +251,35 @@ internal static class NavigationV3Smoke
                   == "navigation_map_not_found", "unknown target map fails before any submission");
             Check(StatusOf(() => NavigationPipeline.Build(config, Parse("""{"x":1,"y":2,"map_key":"map_a"}"""), new(0, 0), "map_c"))
                   == "navigation_route_unreachable", "no configured edge fails before any submission");
+
+            // ---- First live cross-map dataset (龙城 → 龙城南郊) -------------------
+            var liveConfig = WriteConfig(Path.Combine(root, "live"), LiveMaps, """{"version":1,"routes":[]}""");
+            Check(liveConfig.Maps.Count == 2 && liveConfig.Edges.Count == 1, "live maps load with one edge");
+            Check(liveConfig.Maps["龙城"].ResourceKey == "qw0007" &&
+                  liveConfig.Maps["龙城南郊"].ResourceKey is null,
+                  "verified map uses resource_key, new map falls back to map_name");
+            Check(liveConfig.Edges[0].ExitPoint == new NavigationPoint(5500, 7000),
+                  "live exit point is (5500,7000) with no fixed entry point");
+            var livePlan = NavigationPipeline.Build(liveConfig,
+                Parse("""{"x":8884,"y":2712,"map_key":"龙城南郊","from_x":8688,"from_y":5000,"from_map":"龙城"}"""),
+                new(8688, 5000), "龙城");
+            Check(livePlan.Summary["hops"]?.GetValue<int>() == 1 &&
+                  livePlan.Summary["replan_pending"]?.GetValue<bool>() == true,
+                  "live request plans the exit segment and defers the goal");
+            using var liveDoc = JsonDocument.Parse(livePlan.PipelineJson);
+            Check(liveDoc.RootElement.EnumerateObject().Any(x => x.Name.EndsWith("_Replan", StringComparison.Ordinal)) &&
+                  liveDoc.RootElement.EnumerateObject().Any(x => x.Name.EndsWith("_SwitchProbe", StringComparison.Ordinal)),
+                  "live chain has a map-switch probe and a runtime replan node");
+            Check(liveDoc.RootElement.EnumerateObject().Any(x =>
+                      x.Value.TryGetProperty("custom_recognition_param", out var p) &&
+                      p.TryGetProperty("map_name", out var n) && n.GetString() == "龙城南郊"),
+                  "live chain judges the target map by its name");
+            Check(Acyclic(liveDoc.RootElement, livePlan.Entry), "live cross-map chain is acyclic");
+            var liveReplan = NavigationPipeline.Build(liveConfig,
+                Parse("""{"replan":true,"x":8884,"y":2712,"map_key":"龙城南郊"}"""), new(4365, 4865), "龙城南郊");
+            Check(liveReplan.Summary["mode"]?.GetValue<string>() == "replan" &&
+                  liveReplan.Summary["from"]?.GetValue<string>() == "4365,4865",
+                  "live replan starts from the sensed landing, not a configured point");
 
             // ---- Bad configuration ------------------------------------------------
             Check(Rejected(Maps, Routes.Replace("\"max_cycles\":2", "\"max_cycles\":0")), "reject non-positive max_cycles");

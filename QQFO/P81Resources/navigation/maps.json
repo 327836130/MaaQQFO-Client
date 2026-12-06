@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_comment": "A8 V3 导航配置模板。此处是 schema 示例，不是真机路线数据：resource_key / flags_hash / exit_point / entry_point / waypoints 必须由项目负责人在 P7.8 数据补全后填写。填写前跨图与循环任务会拒绝执行（navigation_route_not_found / navigation_map_not_found）；UNCONFIGURED 会让链入口的 R05 直接失配，不会盲投放移动。",
+  "_comment": "真机数据（2026-12-06 项目负责人给出）：龙城 → 龙城南郊，出口点 (5500,7000)，末图目标由 C04_target 的 x/y 给出（本次 8884,2712）。落点不固定：切图成功后由链上的 Nav_Replan 运行时读人物坐标，再生成末图段，故本文件不设 entry_point。地图身份可由 QQFO_CheckMap 实时读名称；已验证资源键的龙城配 qw0007，未验证的龙城南郊按 map_name 判图。本期只支持一跳，多跳返回 navigation_multi_hop_unsupported。",
   "settings": {
     "step_distance": 1000,
     "tolerance": 100,
@@ -12,12 +12,20 @@
     "path_budget": 250000
   },
   "maps": {
-    "example_map": {
-      "resource_key": "UNCONFIGURED",
-      "flags_hash": "",
-      "name": "示例地图（未配置）",
-      "start_point": { "x": 0, "y": 0 }
+    "龙城": {
+      "resource_key": "qw0007",
+      "name": "龙城"
+    },
+    "龙城南郊": {
+      "name": "龙城南郊"
     }
   },
-  "edges": []
+  "edges": [
+    {
+      "from_map": "龙城",
+      "to_map": "龙城南郊",
+      "exit_point": { "x": 5500, "y": 7000 },
+      "transition_timeout_ms": 15000
+    }
+  ]
 }

@@ -15,11 +15,14 @@ internal sealed record NavigationSettings(
     int[] RetryDistances, int MaxWaypoints, int MaxNodes, int PathBudget);
 
 internal sealed record NavigationMapDef(
-    string Key, string ResourceKey, string? FlagsHash, string? Name, NavigationPoint? StartPoint);
+    string Key, string? ResourceKey, string? FlagsHash, string? Name, NavigationPoint? StartPoint);
 
+// EntryPoint is intentionally absent: the landing spot is not fixed. The second
+// planning action senses the bound character after the map switch and uses that
+// live position as the geometric start of the final leg.
 internal sealed record NavigationMapEdge(
-    string FromMap, string ToMap, string ResourceKey, string? FlagsHash,
-    NavigationPoint ExitPoint, NavigationPoint EntryPoint, long TransitionTimeoutMs);
+    string FromMap, string ToMap, string? ResourceKey, string? FlagsHash,
+    NavigationPoint ExitPoint, long TransitionTimeoutMs);
 
 internal sealed record NavigationWaypoint(int X, int Y, long HoldMs, string? Tag);
 
@@ -73,8 +76,8 @@ internal sealed record NavigationConfig(
                 NavigationPoint? start = null;
                 if (value.TryGetProperty("start_point", out var sp) && sp.ValueKind == JsonValueKind.Object)
                     start = Point(sp);
-                mapDefs[key] = new(key, Str(value, "resource_key") ?? throw new FormatException("resource_key"),
-                    Str(value, "flags_hash"), Str(value, "name"), start);
+                mapDefs[key] = new(key, Str(value, "resource_key"), Str(value, "flags_hash"),
+                    Str(value, "name"), start);
             }
             if (mapDefs.Count == 0) return false;
 
@@ -84,9 +87,8 @@ internal sealed record NavigationConfig(
                 var edge = new NavigationMapEdge(
                     Str(value, "from_map") ?? throw new FormatException("from_map"),
                     Str(value, "to_map") ?? throw new FormatException("to_map"),
-                    Str(value, "resource_key") ?? throw new FormatException("resource_key"),
-                    Str(value, "flags_hash"), Point(value.GetProperty("exit_point")),
-                    Point(value.GetProperty("entry_point")),
+                    Str(value, "resource_key"), Str(value, "flags_hash"),
+                    Point(value.GetProperty("exit_point")),
                     Long(value, "transition_timeout_ms", settings.MapTransitionTimeoutMs));
                 if (!mapDefs.ContainsKey(edge.FromMap) || !mapDefs.ContainsKey(edge.ToMap) ||
                     edge.TransitionTimeoutMs <= 0) return false;
@@ -206,7 +208,7 @@ internal sealed record NavigationConfig(
 
 internal sealed record NavigationPlanRequest(
     string? RouteId, int? TargetX, int? TargetY, string? MapKey,
-    int? FromX, int? FromY, string? FromMap, string? NavigationDir)
+    int? FromX, int? FromY, string? FromMap, string? NavigationDir, bool Replan)
 {
     internal static bool TryParse(string? parameter, out NavigationPlanRequest? request, out string status)
     {
@@ -222,11 +224,13 @@ internal sealed record NavigationPlanRequest(
             var y = OptionalInt(root, "y");
             if (routeId is not null && (x is not null || y is not null)) return false;
             if (routeId is null && (x is null || y is null)) return false;
+            var replan = root.TryGetProperty("replan", out var flag) && flag.ValueKind == JsonValueKind.True;
+            if (replan && (routeId is not null || x is null || y is null)) return false;
             var fromX = OptionalInt(root, "from_x");
             var fromY = OptionalInt(root, "from_y");
             if ((fromX is null) != (fromY is null)) return false;
             request = new(routeId, x, y, Text(root, "map_key"), fromX, fromY,
-                Text(root, "from_map"), Text(root, "navigation_dir"));
+                Text(root, "from_map"), Text(root, "navigation_dir"), replan);
             status = "navigation_request_valid";
             return true;
         }
@@ -340,7 +344,7 @@ internal static class NavigationPipeline
         NavigationPoint start, string currentMapKey)
     {
         var nodes = new JsonObject();
-        var builder = new Builder(nodes, config.Settings, config.Maps);
+        var builder = new Builder(nodes, config.Settings, config.Maps, request);
         var legs = new List<Leg>();
         var summary = new JsonObject { ["route_id"] = request.RouteId, ["from"] = $"{start.X},{start.Y}" };
 
@@ -375,25 +379,53 @@ internal static class NavigationPipeline
         {
             var targetMap = request.MapKey ?? currentMapKey;
             if (!config.Maps.ContainsKey(targetMap)) throw new NavigationPlanException("navigation_map_not_found");
-            var hops = FindMapPath(config, currentMapKey, targetMap)
-                ?? throw new NavigationPlanException("navigation_route_unreachable");
-            var cursor = start;
-            var hopIndex = 0;
-            foreach (var hop in hops)
+            if (request.Replan)
             {
-                hopIndex++;
-                AddSegment(legs, config, cursor, hop.ExitPoint, hop.FromMap,
+                // Runtime second planning: already on the target map, `start` is the
+                // live sensed position. The final leg is split from the real landing,
+                // never from a configured (and non-existent) fixed entry point.
+                if (!targetMap.Equals(currentMapKey, StringComparison.OrdinalIgnoreCase))
+                    throw new NavigationPlanException("navigation_map_mismatch");
+                AddSegment(legs, config, start, new(request.TargetX!.Value, request.TargetY!.Value), targetMap,
                     config.Settings.StepDistance, config.Settings.Tolerance, config.Settings.StepTimeoutMs,
-                    config.Settings.RetryDistances, hopIndex, "exit");
-                legs.Add(Leg.Transition(hop, hopIndex));
-                cursor = hop.EntryPoint;
+                    config.Settings.RetryDistances, 1, "goal");
+                summary["mode"] = "replan";
+                summary["target_map"] = targetMap;
             }
-            AddSegment(legs, config, cursor, new(request.TargetX!.Value, request.TargetY!.Value), targetMap,
-                config.Settings.StepDistance, config.Settings.Tolerance, config.Settings.StepTimeoutMs,
-                config.Settings.RetryDistances, hopIndex + 1, "goal");
-            summary["mode"] = "target";
-            summary["hops"] = hops.Count;
-            summary["target_map"] = targetMap;
+            else
+            {
+                var hops = FindMapPath(config, currentMapKey, targetMap)
+                    ?? throw new NavigationPlanException("navigation_route_unreachable");
+                if (hops.Count == 0)
+                {
+                    // Same-map target: the whole leg can be planned statically.
+                    AddSegment(legs, config, start, new(request.TargetX!.Value, request.TargetY!.Value), targetMap,
+                        config.Settings.StepDistance, config.Settings.Tolerance, config.Settings.StepTimeoutMs,
+                        config.Settings.RetryDistances, 1, "goal");
+                    summary["mode"] = "target_same_map";
+                    summary["target_map"] = targetMap;
+                }
+                else
+                {
+                    // Every hop needs a runtime replan because the landing is not fixed.
+                    // This build supports exactly one hop; multi-hop requires per-hop
+                    // replan payloads and is refused instead of guessing a landing.
+                    if (hops.Count > 1) throw new NavigationPlanException("navigation_multi_hop_unsupported");
+                    var hopIndex = 0;
+                    foreach (var hop in hops)
+                    {
+                        hopIndex++;
+                        AddSegment(legs, config, start, hop.ExitPoint, hop.FromMap,
+                            config.Settings.StepDistance, config.Settings.Tolerance, config.Settings.StepTimeoutMs,
+                            config.Settings.RetryDistances, hopIndex, "exit");
+                        legs.Add(Leg.Transition(hop, hopIndex));
+                    }
+                    summary["mode"] = "target";
+                    summary["hops"] = hops.Count;
+                    summary["target_map"] = targetMap;
+                    summary["replan_pending"] = true;
+                }
+            }
         }
 
         if (legs.Count == 0) throw new NavigationPlanException("navigation_invalid_parameter");
@@ -413,7 +445,8 @@ internal static class NavigationPipeline
         }
     }
 
-    private sealed class Builder(JsonObject nodes, NavigationSettings settings, Dictionary<string, NavigationMapDef> maps)
+    private sealed class Builder(JsonObject nodes, NavigationSettings settings,
+        Dictionary<string, NavigationMapDef> maps, NavigationPlanRequest request)
     {
         private int _count;
         private readonly HashSet<string> _names = new(StringComparer.Ordinal);
@@ -463,8 +496,29 @@ internal static class NavigationPipeline
                 Params(("coordinate_space", "world"), ("x", point.X), ("y", point.Y), ("tolerance", tolerance)),
                 null, null, null, null, timeout, null, 100);
 
-        private static JsonObject R05(string resourceKey, long timeout) =>
-            Node("Custom", "QQFO_CheckMap", Params(("resource_key", resourceKey)), null, null, null, null, timeout, null, 100);
+        // QQFO_CheckMap accepts both `resource_key` and `map_name`. A map with a
+        // verified resource key uses it; unconfigured maps are judged by their name,
+        // which CheckMap reports from the live client (P7.8: qw0007 / 龙城).
+        private JsonObject R05(string mapKey, long timeout)
+        {
+            var def = maps.TryGetValue(mapKey, out var found) ? found : null;
+            var query = def?.ResourceKey is { } key && key.Length > 0
+                ? Params(("resource_key", key))
+                : Params(("map_name", def?.Name ?? mapKey));
+            return Node("Custom", "QQFO_CheckMap", query, null, null, null, null, timeout, null, 100);
+        }
+
+        // Runtime second planning. Its action senses the live landing position, builds
+        // the final leg and calls OverridePipeline + OverrideNext on this very node.
+        private JsonObject Replan()
+        {
+            var next = new JsonArray();
+            next.Add(JsonValue.Create("Nav_Fail_map_mismatch"));
+            return Node(null, null, null, "Custom", "QQFO_NavigatePlan",
+                Params(("replan", true), ("x", request.TargetX), ("y", request.TargetY),
+                    ("map_key", request.MapKey), ("from_x", request.FromX), ("from_y", request.FromY),
+                    ("from_map", request.FromMap), ("navigation_dir", request.NavigationDir)), next);
+        }
 
         private static JsonObject R15(NavigationPoint target) =>
             Node("Custom", "QQFO_CheckReachable",
@@ -505,29 +559,37 @@ internal static class NavigationPipeline
             for (var i = 0; i < legs.Count; i++) firstLegNames[i] = FirstName(i);
             string NextLeg(int index) => index + 1 < legs.Count ? firstLegNames[index + 1] : EndNode;
 
+            // A waypoint group belongs to one hop; its map-switch probe must point at
+            // that hop's replan node. Groups are hop indices (see Build).
+            var probeByGroup = new Dictionary<int, string>();
+            for (var i = 0; i < legs.Count; i++)
+                if (legs[i].Kind == LegKind.Transition)
+                    probeByGroup[legs[i].Group] = $"Nav_L{i:000}_SwitchProbe";
+
             for (var i = 0; i < legs.Count; i++)
             {
                 var leg = legs[i];
                 var prefix = $"Nav_L{i:000}";
                 if (leg.Kind == LegKind.Transition)
                 {
-                    // The preceding waypoint legs already walked to exit_point and judged
-                    // arrival with R06; here we only wait for the map change and the landing.
+                    // The map switch IS the success criterion for the exit segment. No
+                    // fixed landing point is configured: the replan action senses the
+                    // live character position after the switch and builds the final leg.
                     var hop = leg.Edge!;
-                    Add($"{prefix}_WaitMap", R05(hop.ResourceKey, hop.TransitionTimeoutMs));
-                    Add($"{prefix}_EntryCheck", R06(hop.EntryPoint, settings.Tolerance, settings.StepTimeoutMs));
-                    Chain($"{prefix}_WaitMap", [$"{prefix}_EntryCheck", "Nav_Fail_map_transition_timeout"]);
-                    Chain($"{prefix}_EntryCheck", [NextLeg(i), "Nav_Fail_entry_mismatch"]);
+                    Add($"{prefix}_SwitchProbe", R05(hop.ToMap, 600));
+                    Add($"{prefix}_WaitMap", R05(hop.ToMap, hop.TransitionTimeoutMs));
+                    Add($"{prefix}_Replan", Replan());
+                    Chain($"{prefix}_SwitchProbe", [$"{prefix}_Replan"]);
+                    Chain($"{prefix}_WaitMap", [$"{prefix}_Replan", "Nav_Fail_map_transition_timeout"]);
                     continue;
                 }
 
-                var resourceKey = maps.TryGetValue(leg.MapKey, out var def) ? def.ResourceKey : leg.MapKey;
                 if (groupFirst[i])
                 {
                     Add($"{prefix}_Reach", R15(leg.Cut));
                     Chain($"{prefix}_Reach", [$"{prefix}_Map", "Nav_Fail_unreachable"]);
                 }
-                Add($"{prefix}_Map", R05(resourceKey, settings.StepTimeoutMs));
+                Add($"{prefix}_Map", R05(leg.MapKey, settings.StepTimeoutMs));
                 Chain($"{prefix}_Map", [$"{prefix}_S{settings.RetryDistances[0]}", "Nav_Fail_map_mismatch"]);
 
                 var distances = settings.RetryDistances;
@@ -555,7 +617,13 @@ internal static class NavigationPipeline
                     {
                         Chain(submit, [wait, fallback]);
                     }
-                    Chain(wait, [NextLeg(i), fallback]);
+                    // If the client switched maps on the way (before R06 reached the
+                    // exact cut point), the short R05 probe wins and hands control to
+                    // the replan node instead of retrying a stale exit coordinate.
+                    var candidates = probeByGroup.TryGetValue(leg.Group, out var probe)
+                        ? new[] { probe, NextLeg(i), fallback }
+                        : new[] { NextLeg(i), fallback };
+                    Chain(wait, candidates);
                 }
             }
             summary["nodes"] = _count;
@@ -585,5 +653,5 @@ internal sealed record Leg(
         new(LegKind.Waypoint, from, cut, mapKey, tolerance, timeout, retries, group, tag, null);
 
     internal static Leg Transition(NavigationMapEdge edge, int group) =>
-        new(LegKind.Transition, edge.ExitPoint, edge.EntryPoint, edge.FromMap, 0, 0, [], group, "transition", edge);
+        new(LegKind.Transition, edge.ExitPoint, edge.ExitPoint, edge.FromMap, 0, 0, [], group, "transition", edge);
 }

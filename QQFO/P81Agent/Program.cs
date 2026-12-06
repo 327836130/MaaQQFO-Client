@@ -362,10 +362,18 @@ internal sealed class AgentAction(AbilitySession session) : IMaaCustomAction
             var origin = new NavigationPoint(world.GetProperty("x").GetInt32(), world.GetProperty("y").GetInt32());
             using var mapJson = JsonDocument.Parse(JsonSerializer.Serialize(map.Data, Adapter.Json));
             var mapPayload = mapJson.RootElement.TryGetProperty("result", out var mapInner) ? mapInner : mapJson.RootElement;
-            var resourceKey = mapPayload.GetProperty("resourceKey").GetString();
+            // QQFO_CheckMap reports both `resourceKey` and the live map `Name`. Maps
+            // configured with a verified resource key match on it; otherwise the chain
+            // judges by name, which is the only identity available for new maps.
+            var resourceKey = mapPayload.TryGetProperty("resourceKey", out var rk) ? rk.GetString() : null;
+            var mapName = mapPayload.TryGetProperty("name", out var nm) ? nm.GetString()
+                : mapPayload.TryGetProperty("Name", out var nm2) ? nm2.GetString() : null;
             var matched = config.Maps.FirstOrDefault(entry =>
-                entry.Value.ResourceKey.Equals(resourceKey, StringComparison.OrdinalIgnoreCase));
-            if (matched.Value is null || resourceKey is null)
+                (resourceKey is { } liveKey && entry.Value.ResourceKey is { } configured &&
+                 configured.Equals(liveKey, StringComparison.OrdinalIgnoreCase)) ||
+                (mapName is { } liveName && (entry.Value.Name ?? entry.Key)
+                    .Equals(liveName, StringComparison.OrdinalIgnoreCase)));
+            if (matched.Value is null)
             {
                 status = "navigation_map_not_found";
                 return null;

@@ -48,6 +48,74 @@ def prepare(workdir):
     return navigation
 
 
+def verify_replan(runtime, agent, workdir):
+    """A mid-chain Custom Action (the runtime replan node) injects a second chain.
+
+    The first planning action builds the exit segment; after the map switch the
+    replan node senses the live landing position and injects the final leg. This
+    checks that OverridePipeline + OverrideNext work from a node that is itself a
+    `next` candidate, not just from the task entry.
+    """
+    from verify_recognition_agent import agent_session
+
+    navigation = prepare(workdir)
+    payload = json.dumps({
+        "Test_C04_NavigateTo": {"action": "DoNothing", "next": ["A8_Replan_Node"],
+                                "pre_delay": 0, "post_delay": 0},
+        "A8_Replan_Node": {"action": "Custom", "custom_action": "QQFO_NavigatePlan",
+                           "custom_action_param": {
+                               "replan": True, "x": 200, "y": 0, "map_key": "map_a",
+                               "from_x": 100, "from_y": 0, "from_map": "map_a",
+                               "navigation_dir": str(navigation)},
+                           "pre_delay": 0, "post_delay": 0},
+    })
+    live_dir = ROOT / "QQFO" / "P81Resources" / "navigation"
+    live_payload = json.dumps({"Test_C04_NavigateTo": {"custom_action_param": {
+        "x": 8884, "y": 2712, "map_key": "龙城南郊",
+        "from_x": 8688, "from_y": 5000, "from_map": "龙城",
+        "navigation_dir": str(live_dir)}}})
+    seen = {}
+
+    def check(text):
+        reports = [json.loads(line.split(" ", 1)[1]) for line in text.splitlines()
+                   if line.startswith("QQFO_NavigatePlan ")]
+        assert reports and reports[0].get("success") is True and \
+            reports[0].get("status") == "navigation_plan_ready", reports[:1]
+        data = reports[0].get("data") or {}
+        seen["nodes"] = data.get("nodeCount", 0)
+        seen["entry"] = data.get("entry")
+        seen["calls"] = [line.split(" ", 1)[0] for line in text.splitlines()
+                         if line.startswith("QQFO_")]
+        summaries = [(r.get("data") or {}).get("summary") or {} for r in reports]
+        seen["live_summary"] = next((s for s in summaries if s.get("mode") == "target"), None)
+
+    with os.add_dll_directory(str(runtime)):
+        framework = c.CDLL(str(runtime / "MaaFramework.dll"))
+        try:
+            with agent_session(framework, agent, runtime, "", p81=True, check_log=check) as (run, _stop):
+                status, _ = run(b"Test_C04_NavigateTo", None, expected_status=None,
+                                param=payload, probe=[b"Nav_L000_Reach"])
+                seen["status"] = status
+                live_status, _ = run(b"Test_C04_NavigateTo", None, expected_status=None,
+                                     param=live_payload)
+                seen["live_status"] = live_status
+        except OSError as error:
+            if ((getattr(error, "winerror", None) or 0) & 0xFFFFFFFF) != 0xE06D7363:
+                raise
+    print(f"INFO  replan status={seen.get('status')} nodes={seen.get('nodes')} "
+          f"entry={seen.get('entry')} calls={seen.get('calls')}")
+    assert seen.get("nodes", 0) > 0, "replan action produced no injected chain"
+    assert "QQFO_CheckReachable" in (seen.get("calls") or []), \
+        "Maa did not execute the chain injected by a mid-chain Custom Action"
+    print("PASS  mid-chain OverridePipeline + OverrideNext executes the runtime replan chain")
+    live = seen.get("live_summary") or {}
+    print(f"INFO  live maps.json: mode={live.get('mode')} "
+          f"hops={live.get('hops')} legs={live.get('legs')} nodes={live.get('nodes')}")
+    assert live.get("hops") == 1 and live.get("replan_pending") is True, \
+        "shipped maps.json did not produce the one-hop cross-map plan"
+    print("PASS  Agent loads the shipped maps.json (龙城 → 龙城南郊) at runtime")
+
+
 def child(runtime, agent, workdir):
     from verify_recognition_agent import agent_session
 
@@ -113,6 +181,7 @@ def child(runtime, agent, workdir):
     print("PASS  OverrideNext handed control from Test_C04_NavigateTo to the generated chain")
     print("PASS  chain failure propagates to the Maa task instead of being swallowed")
     print("PASS  control: MaaPostTask pipeline override defines brand-new nodes")
+    verify_replan(runtime, agent, workdir)
     print("OFFLINE_PASS: A8 V3 planning action runtime injection (no game client, no binding)")
 
 

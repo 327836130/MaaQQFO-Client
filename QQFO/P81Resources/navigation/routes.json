@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "_comment": "A8 V3 循环路线配置模板。routes 为空表示尚未登记真机路线；填入前 route_id 模式返回 navigation_route_not_found。每条路线需要 map{map_key,resource_key,flags_hash}、loop、max_cycles>=1、return_to_start、timeout_ms、cycle_timeout_ms、step_timeout_ms、step_distance、tolerance 与非空 waypoints[{x,y,hold_ms,tag}]。坐标一律为 world 整数。",
+  "_comment": "A8 V3 循环路线配置模板。2026-12-06 已登记首组真机跨图数据在 maps.json（龙城 → 龙城南郊），但循环路线仍无真机 waypoints，routes 保持为空；填入前 route_id 模式返回 navigation_route_not_found。每条路线需要 map{map_key,resource_key,flags_hash}、loop、max_cycles>=1、return_to_start、timeout_ms、cycle_timeout_ms、step_timeout_ms、step_distance、tolerance 与非空 waypoints[{x,y,hold_ms,tag}]。坐标一律为 world 整数。",
   "routes": []
 }
