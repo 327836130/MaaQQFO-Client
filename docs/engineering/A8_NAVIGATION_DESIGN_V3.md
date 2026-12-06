@@ -1,0 +1,150 @@
+# A8 导航 V3：Pipeline 复用构造（现有 custom 全量复用）
+
+- 日期：2026-12-06 19:33 / 基线 `50d55092`
+- 状态：`DESIGN_FROZEN`（整体构造方案定案，**未施工、未跑 C 级 / E 级、未改任何代码或资源**）
+- 依据：项目负责人 19:33 指令「整体的方案，我希望你多复用我们现有的各个 custom，也就是 pipeline 的方式来构造，这中间的各种逻辑，你都设计好」。
+- 与 V2 的关系：**业务定案全部沿用**（跨图 BFS、循环路线、容差 100、步长降级、不做清单、失败码、状态边界，见 [V2 定案](A8_NAVIGATION_DESIGN_V2.md) §4–§8），**只更换「循环体怎么落地」**：V2 的 C# 动作内循环改为「一次性规划动作 + Maa Pipeline 展开的有界节点链」。V2 §2 的调用落点论证与 §3 的 C# 骨架由本文取代。
+- 前置：A04 已由项目负责人实测确认（`LIVE_TEST_PASS`），见 [A04 实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md) §5；A04 是已闭合的可用原子能力，本文直接复用，不再与未验证项并列。
+- 约束：两个 P611 核心文件不动；不复制 P611 移动实现；MaaFramework 仍是唯一顶层编排器。
+
+## 1. 为什么要改成 Pipeline 构造
+
+| V2（动作内循环） | V3（本方案） |
+|---|---|
+| 判图 / 判位置 / 判停滞 / 判到达都写在 C# 循环里 | 每个判据都是一个 Maa 节点，链上可见、可单独跑、可单独看日志 |
+| 循环体里的停止靠 `MaaCallbackAccess.Stopping` 自己轮询 | 停止由 Maa 原生管理，链内每个节点 `timeout` 有界 |
+| 「Custom Action 套 Custom Action」的停止传播未实测 | **不存在嵌套 Custom Action**：规划动作生成完链就返回，链由 Maa 顶层执行 |
+| A04 被当作函数直调（`session.Submit`） | **A04 节点 `Test_A04_MoveTo` 原样复用**，用户已确认的能力与配置不变 |
+| 新逻辑集中在 Agent 内 | 新逻辑集中在 `pipeline/navigate.json` + 动态节点 JSON，Agent 只剩纯计算 |
+
+取舍说明：V2 里劝退 `RunAction("Test_A04_MoveTo")` 是因为「二次分发只换一个节点」没有收益。V3 不是那样 —— 规划动作返回的整条链由 Maa 顶层跑，链里有 R05 / R06 / R08 / R15 / A04 等现有 custom，二次分发换来的是**整套编排可见与全量复用**，这是应该付的成本。
+
+## 2. 现有 custom 盘点与落点（全部复用，不新增判据能力）
+
+注册来源：`Program.cs:79-82`（`CharacterReader.PerceptionNames` + 7 个基础 recognition + 6 个 action）；现有节点写法见 `QQFO/P81Resources/pipeline/p81.json`、参数注入见 `interface.json` 的 `pipeline_override`。
+
+| 现有 custom | 类型 | 在导航中的角色 | 关键参数 | 现有实现依据 |
+|---|---|---|---|---|
+| `QQFO_CheckBinding` (R03) / `QQFO_GameReady` (R04) | Recognition | 链入口前置校验（绑定 / 就绪） | `benchmark` | `p81.json:6-7`、`P81_InitCheck/InitReady` |
+| `QQFO_CheckMap` (R05) | Recognition | 目标图校验、切图后 `resource_key` 轮询、版本键比对 | `map_name` / `resource_key` | `Perception.cs:75-81`、`p81.json:18` |
+| `QQFO_CheckPosition` (R06) | Recognition | **唯一到达判据**；中间点与终点 `tolerance=100`；entry_point 落地校验 | `x` / `y` / `tolerance` / `coordinate_space=world` | `Perception.cs:83-94`、`p81.json:19` |
+| `QQFO_CheckMoving` (R08) | Recognition | 停滞观测辅助；`moving=true` 时 `motion_unconfirmed` 让节点识别失败 | `moving` | `Perception.cs:118-137`、`p81.json:21-23` 两采样结构 |
+| `QQFO_CheckReachable` (R15) | Recognition | **只在重规划入口挂一次**（整段路径可达性），不逐点挂 | `x` / `y` / `coordinate_space` | `NavigationReader.cs:11-44`、`p81.json:30` |
+| `QQFO_CheckActionState` (R09) / `QQFO_CheckTarget` (R10) / `QQFO_CheckCommandState` (R31) | Recognition | 可选诊断节点，只写日志、不改链走向 | 各自 filter | `p81.json:24,25,31` |
+| `QQFO_MoveTo` (A04) | Action | **每次投放的唯一实现**；节点定义与用户确认的配置一字不改 | `x` / `y` | `pipeline/moveto.json`、`Program.cs:282-285` |
+
+**唯一新增**：一个纯计算 Custom Action `QQFO_NavigatePlan`（C04 规划动作）。它不读内存、不判位置、不投放移动、不循环等待；只负责把配置算成一段 Pipeline JSON 并注入。除此之外不新增任何 recognition / action 能力。
+
+## 3. C04 规划动作的职责边界（薄驱动）
+
+```
+QQFO_NavigatePlan(RunArgs)
+  -> 读 navigation/{maps,routes}.json，校验版本键与参数
+  -> 纯计算：BFS 跳序列 -> 每跳路径与切点 -> 降级档 -> route 按 max_cycles 展开
+  -> 生成完整的动态节点定义 JSON（每个实例带自己的 x/y / resource_key / tolerance / timeout）
+  -> context.OverridePipeline(json) 注入
+  -> 返回 true；Maa 从 next 开始执行这条有界链
+```
+
+- 失败在生成前拦截：坏 JSON、空 waypoints、非整数坐标、`max_cycles <= 0`、超时 <= 0、`resource_key + flags_hash` 不匹配 → `navigation_invalid_parameter` / `navigation_route_map_mismatch`，**不生成链、不投放**。
+- 规划动作自身也检查一次 `MaaCallbackAccess.Stopping(context)`，避免停止后还去注入链。
+- 代码落点：`Program.cs` 的 switch 加一项 `"QQFO_NavigatePlan"`，复用 `AbilitySession.RunAction` 的绑定校验上下文；`NavigationPlanner.cs` 扩纯计算（BFS / 展开 / 降级档）；`NavigationReader.cs` 加 `TryFindPath`。均属外围，两个 P611 核心文件不动。
+- 本地 binding 依据（5.10.0 反射已核）：`IMaaContext` 公开 `OverridePipeline(string)` / `OverrideNext(string, IEnumerable<string>)` / `RunAction` / `RunRecognition` / `Clone`；本地源码证据见 `MFAAvalonia/Extensions/MaaFW/Custom/HeiLiuAction.cs:777` 的 `OverrideNext` 用例、`MaaExtensions.cs:398-404` 的 `RunRecognition(name, image, nodeJson)` 与 `MaaNode.ToJson()` 动态节点生成。
+
+## 4. 节点链模板
+
+`pipeline/navigate.json` 放**原型节点**（参数留空，由动态注入填），沿用 `p81.json` 的既有写法：
+
+```json
+{
+  "Nav_CheckMap":  {"recognition":"Custom","custom_recognition":"QQFO_CheckMap","custom_recognition_param":{}},
+  "Nav_Reach":     {"recognition":"Custom","custom_recognition":"QQFO_CheckReachable","custom_recognition_param":{}},
+  "Nav_Submit":    {"action":"Custom","custom_action":"QQFO_MoveTo","custom_action_param":{},"pre_delay":0,"post_delay":0},
+  "Nav_Wait":      {"recognition":"Custom","custom_recognition":"QQFO_CheckPosition","custom_recognition_param":{},"timeout":12000},
+  "Nav_Motion1":   {"recognition":"Custom","custom_recognition":"QQFO_CheckMoving","post_delay":90},
+  "Nav_Motion2":   {"recognition":"Custom","custom_recognition":"QQFO_CheckMoving","custom_recognition_param":{"moving":true},"timeout":1500},
+  "Nav_End":       {"action":"DoNothing"}
+}
+```
+
+规划动作按实例复制原型，生成带下标与实参的节点（`Nav_Wp3_Submit`、`Nav_Hop2_WaitMap` 等），每个节点的 `custom_*_param` 由 `OverridePipeline` 注入。
+
+### 4.1 单个路点 `wp_i` 的展开链
+
+```
+Nav_Plan_Reach (R15, 目标终点，整段只一次)
+  -> Nav_Wp{i}_Map (R05, resource_key=当前图)
+  -> Nav_Wp{i}_Submit (A04, x/y=1000档切点)
+  -> Nav_Wp{i}_Motion1 -> Nav_Wp{i}_Motion2 (R08 两采样, moving=true)
+  -> Nav_Wp{i}_Wait (R06, x/y=wp_i, tolerance=100, timeout=step_timeout_ms)
+       next: [ Nav_Wp{i+1}_Map , Nav_Wp{i}_Retry500 ]
+  -> Nav_Wp{i}_Retry500 (A04, x/y=500档切点)
+  -> Nav_Wp{i}_Wait500 (R06)
+       next: [ Nav_Wp{i+1}_Map , Nav_Wp{i}_Retry250 ]
+  -> Nav_Wp{i}_Retry250 (A04, x/y=250档切点)
+  -> Nav_Wp{i}_Wait250 (R06)
+       next: [ Nav_Wp{i+1}_Map , Nav_Fail_stalled ]
+```
+
+- `next` 第一个候选是「到达后继续下一路点」，第二个候选是「本档未到达 → 降级重投」。用 Maa 的候选顺序表达 V2 §6 的 1000 → 500 → 250 降级，**不在 C# 里写循环**。
+- R15 只在 `Nav_Plan_Reach` 挂一次（重规划入口 / 每个 hop 起点），逐点走轻量校验结果已由规划动作算进切点，不重复跑全图 250000 预算 A\*。
+- R08 两采样节点复用 `p81.json:21-23` 的结构；`moving=true` 时 `motion_unconfirmed` 使识别失败，可直接走降级候选。R08 结果同时进日志。
+- `Nav_Fail_stalled` 是带 reason 的终点节点（`action: DoNothing`），Maa 任务失败，日志里能直接定位哪个路点没动。
+
+### 4.2 跨图跳 `hop_h` 的展开链（V2 §7）
+
+```
+Nav_Hop{h}_ExitSubmit (A04 -> exit_point)
+  -> Nav_Hop{h}_ExitWait (R06, exit_point, tolerance=100)
+  -> Nav_Hop{h}_WaitMap (R05, resource_key=to_map, timeout=navigation_map_transition_timeout)
+       next: [ Nav_Hop{h}_EntryCheck , Nav_Fail_map_transition_timeout ]
+  -> Nav_Hop{h}_EntryCheck (R06, entry_point, tolerance=100)
+       next: [ 下一图路点链 , Nav_Fail_entry_mismatch ]
+  -> 末图：Nav_Plan_Reach -> 路点链 -> Nav_End
+```
+
+BFS 跳序列由规划动作从 `maps.json` 算出并展开；`resource_key + flags_hash` 版本键不匹配 → `Nav_Fail_map_mismatch`。自动发现出口 / 解析 `ov_transdesc` 坐标 / 传送 NPC 对话仍按 V2 §7 明确不做。
+
+### 4.3 循环路线展开（V2 §8）
+
+`routes.json` 的 `loop` / `max_cycles` 在规划动作里被**展开成有限个路点实例**：`cycle 1` 的 waypoints → `cycle 2` 的 waypoints → … → `cycle max_cycles` → `Nav_End`。`return_to_start=true` 时把「末点 → 首点」补成下一圈第一段；`false` 则从当前位置重新规划到首点。链里**没有自引用 `next`、没有环**，圈数上限天然由链长保证；`Nav_End` 是唯一成功终点，不会重复触发。
+
+## 5. 中间逻辑逐项设计
+
+| 逻辑 | 落在哪里 | 具体规则 |
+|---|---|---|
+| 到达判定 | R06 `Nav_Wait*` | 显式传 `x/y` + `coordinate_space=world` + `tolerance=100`；空 target 恒 matched 是假到达，规划动作生成参数时强制填 |
+| 停滞判定 | R06 超时 + R08 `motion_unconfirmed` | 不用 R15（R15 只判静态网格 `flags & 0xA0`，与是否真启动移动无关）；超时即走 `next` 的降级候选 |
+| 步长降级 | `Retry500` / `Retry250` 节点 | 1000 → 500 → 250，每档一次，切点重新吸附可通行格心、走轻量校验；250 仍不动 → `Nav_Fail_stalled`，留 waypoint / hop / 坐标 / 版本信息，不承诺「一定可以动」 |
+| 参数注入 | `OverridePipeline` | 每个实例节点的 `custom_action_param` / `custom_recognition_param` 独立填本次 x/y、目标图、容差、timeout；原型节点不带具体坐标 |
+| 前置校验 | R03 / R04 / R05 节点 | 绑定、就绪、目标图一致；不一致 → `Nav_Fail_map_mismatch`，禁止盲目投放 |
+| 切图等待 | `Nav_Hop{h}_WaitMap` | R05 轮询 `resource_key` 变化，独立 `navigation_map_transition_timeout`，超时 → `Nav_Fail_map_transition_timeout` |
+| 失败原因 | 各 `Nav_Fail_<reason>` 终点 | reason 直接体现在节点名，Maa 日志可见；规划动作 report 带 `route_id / hop / wp_index / cycle` |
+| 有界性 | 展开算法 | 链长 = `cycles × hops × (waypoints × 3 档 × 节点数)`，全部由配置限定；所有 `next` 只指向下标更大的节点或失败终点，**无环、必然终止** |
+| 停止 / 取消 | Maa 原生 | 规划动作返回后不再干预；链运行期间由 Maa 管停止，每个节点 `timeout` 有界。已投放的 cave 请求不回滚（fire-and-forget） |
+| 每步日志 | 节点 report | 每个 custom 节点自带 `Adapter.Report`，天然有 `scene / step / status / distance`；无需在 C# 循环里手写日志 |
+
+## 6. 资源与注册改动清单
+
+| 文件 | 改动 |
+|---|---|
+| `QQFO/P81Resources/pipeline/navigate.json` | 新增：§4 原型节点 + `Nav_Fail_<reason>` 终点 + `Nav_End` |
+| `QQFO/P81Resources/navigation/maps.json` / `routes.json` | 新增，schema 沿用 V2 §7 / §8 |
+| `QQFO/P81Resources/interface.json` | 新增任务 `C04 导航到目标`，entry `Test_C04_NavigateTo`，option `C04_target`（`route_id` / `x` / `y` / 可选 `map_key`）；注册名 `QQFO_NavigatePlan`。`name` / `version` 升阶段号仍待用户决定 |
+| `QQFO/P81Agent/Program.cs` | switch 加 `"QQFO_NavigatePlan"`；注册列表加该名字 |
+| `QQFO/P81Agent/NavigationPlanner.cs` | 扩纯计算：BFS、切点、降级档、route 展开、动态节点 JSON 生成 |
+| `QQFO/P81Agent/NavigationReader.cs` | 加 `TryFindPath` 返回 `came_from` + 路径点（外围文件） |
+| `pipeline/moveto.json` / `p81.json` | **不改**（保护用户已确认的 A04 与既有回归） |
+| `QQFO/P81Agent/P611/*` | **不改**（两个受保护核心文件） |
+
+命名规则：`Test_C04_NavigateTo` / `C04_target` 符合验收清单 `Test_<编号>_<注册名去前缀>` / `<编号>_<用途>`；`Nav_*` 辅助节点沿用 `P81_Init*` / `P82_*` 既有惯例，不占原子能力编号。
+
+## 7. 状态与待实测项
+
+- 本文只定案，**未施工**：没改 C# / `interface.json` / Pipeline，没跑离线 Maa，没碰真机客户端。
+- C 级必须用**离线 Maa**（不需真实客户端）验证三个实现假设，通过前不标 PASS、不进入施工收尾：
+  1. `OverridePipeline` 一次性注入动态生成的几十~几百个节点是否被 Maa 正常接受并生效；
+  2. `next` 候选在 recognition 失败时的实际跳过语义 —— 这是「到达失败 → 降级重投」链成立的前提；
+  3. 长链中途 Maa 停止是否干净、已投放请求不会继续触发后续节点（V2 里担心的停止问题，在 V3 由 Maa 原生承担，仍需实测）。
+- E 级真机验收由项目负责人执行：1000 步长是否足够触发移动、250 档能否动、中间点 100 容差是否切弯、跨图落地、循环路线。离线结果一律不标 live PASS。
+- A04 已用户实测确认，本文直接复用，不再作为待办或对比项。
