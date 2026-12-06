@@ -1,6 +1,6 @@
 # A04 / QQFO_MoveTo 当前状态说明（2026-12-06）
 
-> 本文件是**状态说明，不是验收结论**。按 `outputs/p83/QQFO_MAA_原子能力开发验收清单_V1.0.xlsx` 的约定，验收状态只能由用户确认，助手不得标记通过。A04 在清单中仍为「阻塞/未测试」，台账未被修改。本文不产生任何「Windows live QQ幻想 PASS」结论。
+> 本文件是**状态说明，不是验收结论**。按 `outputs/p83/QQFO_MAA_原子能力开发验收清单_V1.0.xlsx` 的约定，验收状态只能由用户确认，助手不得自行标记通过。A04 的实机功能验收、以及当前「命令即完成」配置的任务级 GUI 行为，均已由项目负责人确认（见 [A04 实机验收记录](A04_MOVETO_LIVE_ACCEPTANCE.md)）；本文据用户确认同步状态，**xlsx 台账原件仍由用户维护、助手未修改**。本文不产生超出用户确认范围的「Windows live QQ幻想 PASS」结论。
 
 ## 1. 本轮交付范围
 
@@ -41,16 +41,16 @@
 ## 4. 未闭环项
 
 1. **teardown 原生异常**：所有业务断言通过后，清理回调固定抛 `OSError WinError 0xe06d7363`（`MaaAgentClientDestroy` / `MaaResourceDestroy`）。p82、p83 两套 runtime 表现一致；**未做干净基线对照**，因此不断言「与本次改动无关」。脚本未完整跑到退出码 0。
-2. **真机未测**：编译与字节自检通过 ≠ 实测通过；P611 原始独立实现的实测成果不外推到本适配版。
+2. **真机未覆盖范围**：A04 实机功能与当前配置的任务级 GUI 行为已由用户确认（见 [A04 实机验收记录](A04_MOVETO_LIVE_ACCEPTANCE.md)）；但编译与字节自检通过 ≠ 实测通过，多窗口双装、解绑时 cave 卸载/lease 释放、地图切换后移动、任务中途 Maa 停止、长时间连续投放等仍未覆盖。P611 原始独立实现的实测成果不外推到本适配版。
 3. `interface.json` 的 name/version 未升阶段号；`p81-provenance.json` 哈希记录已过时；`tools/build_p81.ps1` 仍引用施工时删除的 `QQFO/MoveToFixture/*.json` 与 `artifacts/p832-native/MoveToFixture.exe`，重打包前需先修依赖。
 4. 源码里三处注释/文案仍沿用 17:04 之前的说法（`P611OfflineRun.cs:130,170`、`MoveExecutor.cs:30-31` 提到「由 QQFO_CheckPosition 复核节点负责」），当前 A04 已无复核节点；纯文案，不影响逻辑，待用户决定是否修正。
 
-## 5. 真机待验清单（归用户）
+## 5. 真机验收与待验清单（归用户）
 
 1. 管理员启动 `outputs/p83/MaaQQFO-P8.3-read-only-win-x64/MFAAvalonia.exe`（**改资源后必须重启 MFA**，否则不重读 `interface.json`）。
 2. A01 选人 → A02 绑定：确认 cave 是否随绑定成功安装（stderr 若出现 `MoveTo install declined` 即未装成，此时 MoveTo 返回 `move_not_ready`）。
-3. 勾选「A04 前往指定坐标」，**x/y 必须填**（默认空格会被解析为 `invalid_parameter`）；确认 Agent 回 `move_submitted`、任务立刻成功结束、无等待或识别节点。
-4. 确认 `next` 的 success/fail 在 GUI 中的实际走向。
+3. **已由用户确认（2026-12-06 18:44）**：勾选「A04 前往指定坐标」、填入 x/y 投放后任务立刻结束，无等待、无识别/复核节点。证据为用户 GUI 观察确认，见 [A04 实机验收记录](A04_MOVETO_LIVE_ACCEPTANCE.md) §5；本次确认仅覆盖任务级结束行为，**不含位移/到达断言**。x/y 仍必须填写（默认空格会被解析为 `invalid_parameter`）。
+4. ~~确认 `next` 的 success/fail 走向~~ —— 当前 `moveto.json` 无 `next`，此项不适用。
 5. 多窗口：跨进程 cave 锁是否阻止双装、解绑时 `TryClose` 与 lease 释放顺序。
 
 ## 6. 本地真机包状态（不属于本次 git 交付物）

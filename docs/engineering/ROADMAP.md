@@ -33,7 +33,7 @@ P6.12 专项：自有 x86 周期线程移动和 Maa 自动验证已通过。完�
 | Stage / 能力 | 当前状态 | 证据 |
 |---|---|---|
 | A04 / `QQFO_MoveTo` | **`PASS — User-confirmed live functional acceptance`**（`LIVE_TEST_PASS`） | [实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md)，接口契约 [A04_MOVETO_CONTRACT.md](A04_MOVETO_CONTRACT.md) |
-| A4 当前 A04 任务配置（17:04 起「命令即完成」） | `LIVE_TEST_PENDING` | 后端代码与实测版本一致，Pipeline 资源在实测之后变更 |
+| A4 当前 A04 任务配置（17:04 起「命令即完成」） | **`LIVE_TEST_PASS`**（任务级 GUI 行为，用户确认） | 2026-12-06 18:44 用户确认投放后任务立刻结束、无复核节点；后端代码与实测版本一致，见 [A04 实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md) §5。不含到达断言 |
 | A7 | `IN_PROGRESS`（历史 C++ Agent 六项 recognition 为离线证据；当前 C# Agent 走 `QQFO_*` 命名） | [STAGE_A7_REVIEW.md](../validation/STAGE_A7_REVIEW.md) |
 | A8 | `IN_PROGRESS`（由 NOT_STARTED 推进） | [A8 实施计划](A8_NAVIGATION_PLAN.md)、[工程接续审计](WORKBUDDY_PROJECT_AUDIT.md) |
 | A9–A12 | `NOT_STARTED` | 保持原表 |

@@ -4,6 +4,7 @@
 - 状态：`IN_PROGRESS`
 - 前置：[工程接续审计](WORKBUDDY_PROJECT_AUDIT.md)、[A04 实机验收](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md)、[A04 调用契约](A04_MOVETO_CONTRACT.md)
 - 原则：复用已实测通过的 `QQFO_MoveTo` 与既有只读 Recognition；**不重写 P611 移动实现、不修改两个受保护核心文件、不另建绕过 MaaFramework 的调度系统**。
+- 前置确认（2026-12-06 18:44，用户确认）：当前 A04 无复核节点配置在 GUI 投放后**任务立刻结束**，见 [A04 实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md) §5。因此 A04 节点返回 `true` 只代表「投放完成」，Maa 链在此终止、不再提供任何到达语义；C 级导航链不得依赖 A04 的 `next` 传递「已到路点」，每个路点的到达必须由导航逻辑显式调用 R06 `QQFO_CheckPosition` 判定。本计划 §2/§3 中「调度决策留在 Maa Pipeline 可见节点链」的保守表述，待 C 级形态拍板后一并修订。
 
 ## 1. 能力盘点（以当前 C# Agent 实际代码为准）
 
