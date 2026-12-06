@@ -67,10 +67,44 @@
 
 ## 5. 明确未闭环（不得标 PASS）
 
-1. **E 级真机**：1000 步长是否触发移动、500/250 降级是否有效、中间点容差 100 是否切弯、跨图落地、循环路线、长链中途停止 —— 全部由项目负责人真机确认。离线结果不外推。
-2. **真机数据**：`maps.json` / `routes.json` 当前是模板。真实 `resource_key` / `flags_hash` / `exit_point` / `entry_point` / `waypoints` 需 P7.8 数据补全专项提供；填前 route 模式返回 `navigation_route_not_found`，单次目标模式的 R05 会因 `UNCONFIGURED` 失配，不会盲投放。
+1. **E 级真机**：1000 步长是否触发移动、500/250 降级是否有效、中间点容差 100 是否切弯、切图落地与按名称判图、循环路线、长链中途停止 —— 全部由项目负责人真机确认。离线结果不外推。
+2. **`routes.json` 循环路线真实 waypoints 未填**：`maps.json` 已填首组真机数据（见 §6）；`routes.json` 仍为空模板，填前 route 模式返回 `navigation_route_not_found`。
 3. **网格吸附未接入**：`TryFindPath` 纯函数已实现并有离线断言，但规划动作当前按几何切点生成链（规划阶段不读网格 flags）；可达性由链首 R15 节点承担。接入静态网格数据是后续专项。
-4. **深层 `next` 回退语义**：C2 只验证单层候选；「到达成功后继续下一路点、后续整条子链失败时 Maa 回退到本路点降级候选」的实际行为未单独实测，静态展开的已知风险，需真机观察。
+4. **深层子链失败回退**：C4 已确认「入口节点自身识别失败不回退、候选节点识别失败才跳下一候选」（见 §6.2）；但「到达成功后整条后续子链失败时 Maa 回退到本路点降级候选」未单独实测，需真机观察。
 5. **运行时注入规模**：端到端只验了 16 节点链；几百节点运行时注入未单独压测（C1 验的是预置 300 节点链）。
-6. **p83 包未覆盖**：源码与资源已就位，但 `outputs/p83/...` 内的 Agent/资源未替换（真机配置未填，覆盖后也无法验）；`interface.json` 的 name/version 与 `p81-provenance.json` 哈希仍按旧状态。
-7. 规划动作在**未显式给 `from_x/from_y`** 时会做一次只读 Sense 取当前位置/地图，属 V3 §3「不读内存」措辞的最小修正；它不投放、不判到达、不循环等待，链的判据与执行全在 Maa 节点上。
+6. **p83 包 Agent 二进制未覆盖**：资源已覆盖，Agent 因 MFA 运行中 DLL 被锁未替换，见 §6.4；`interface.json` 的 name/version 与 `p81-provenance.json` 哈希仍按旧状态。
+7. **多跳跨图未支持**：每跳都要运行时重规划，BFS >1 跳返回 `navigation_multi_hop_unsupported`，不猜落点。
+8. **`flags_hash` 未进判据**：R05 只发 `resource_key` 或 `map_name`；V2 定的 `resource_key + flags_hash` 版本键未落地。
+9. 规划动作在**未显式给 `from_x/from_y`** 时会做一次只读 Sense 取当前位置/地图，属 V3 §3「不读内存」措辞的最小修正；它不投放、不判到达、不循环等待，链的判据与执行全在 Maa 节点上。
+
+## 6. V3.1 运行时重规划修正（2026-12-06 21:00，离线验证）
+
+依据：项目负责人给出首组真机数据「龙城 (5500,7000) → 龙城南郊 (8884,2712)，起点任意」，并要求「跨图后的坐标读人物坐标」「checkmap 能读到名称」「如果切图了，就从切图开始，非得走到地点吗」。完整设计变更见 [A8 V3 设计](../engineering/A8_NAVIGATION_DESIGN_V3.md) §9。
+
+### 6.1 三条修正的落地
+
+| 修正 | 实现 | 离线判据 |
+|---|---|---|
+| 落点不固定 | 删除 `edges[].entry_point`；切图后 `Nav_Replan`（`replan:true`）运行时 Sense 读人物坐标 + 地图名，从真实落点生成末图段 | `NavigationV3Smoke`：edges 无 entry_point 仍可加载；`replan` 链从 `4365,4865` 等任意起点生成；真实 `maps.json` 运行时加载 `mode=target, hops=1, legs=5, nodes=46` |
+| 按名称判图 | `QQFO_CheckMap` 支持 `map_name` 且返回 `Name`；配置 `resource_key` 可选，龙城用 `qw0007`，龙城南郊按 `map_name` 判 | 断言：龙城南郊无 `resource_key` 时生成的 R05 节点带 `map_name=龙城南郊`；`ResolveStart` 按 resourceKey 或 Name 匹配 |
+| 切图即转段 | 出口 waypoint 的 `next` 候选首位插 `Nav_Lxxx_SwitchProbe`（R05，600ms），图变即进 `Nav_Replan`；末点后 `Nav_Lxxx_WaitMap`（15s）收尾 | 断言：跨图链含 `_SwitchProbe` / `_WaitMap` / `_Replan`，`_Replan` 参数带 `replan/x/y/map_key`；链无环 |
+
+### 6.2 新增 C 级语义（C4）
+
+`tools/verify_a8_pipeline.py` 新增 `verify_fallback_after_current_failure`：入口节点 `A8_CurFail` 自身 recognition 恒失败，带 `next: [A8_CurFallback, A8_CurTerminal]` → **status=4000，两个候选都没执行**；对照组成功节点正常走 `next`（3000）。结论：**入口节点自身识别失败不回退；`next` 候选列表里的节点失败才跳下一候选**。这解释了为什么「切图短路」「500/250 降级」必须挂在候选列表里。
+
+### 6.3 链中间重规划注入（端到端）
+
+`tools/verify_a8_navigate_agent.py` 新增 `verify_replan`，用独立的 Agent 会话驱动：`Test_C04_NavigateTo → A8_Replan_Node`（`next` 候选里的 Custom Action）→ 回调内 `OverridePipeline + OverrideNext`。结果：**生成 16 节点、Agent 侧 21 次 `QQFO_CheckReachable` 回调、任务失败正确传播（4000）**，证明非入口节点注入的动态链同样被 Maa 执行。同一脚本另跑真实 `navigation/maps.json`，report 为 `mode=target, hops=1, legs=5, nodes=46`。
+
+### 6.4 本轮回归结果
+
+| 项 | 结果 |
+|---|---|
+| `dotnet build -c Release` | 0 错误 0 警告 |
+| `--core/--cave/--memory/--navigation-smoke` | 全 PASS；导航断言 **42 + 68 = 110 项**（新增 8 项真机数据/重规划断言） |
+| `tools/verify_a8_pipeline.py` | C1 / C2a / C2b / **C4** / C3 全 PASS，`OFFLINE_PASS` |
+| `tools/verify_a8_navigate_agent.py` | 入口注入、链中间重规划、真实 maps.json 加载全 PASS，退出码 0 |
+| `tools/verify_recognition_agent.py --p81` | 业务断言全过（含 `PASS QQFO_MoveTo dispatch`）；teardown 长期 `OSError 0xe06d7363` 未闭环 |
+| 受保护核心 SHA-256 | `P611Cave.cs 8b8a5713…29ec`、`P611OfflineRun.cs 7fa040b1…9ba3`，前后一致 |
+| p83 包 | `interface.json` + `pipeline/{p81,moveto,navigate}.json` + `navigation/{maps,routes}.json` 已覆盖；**`p81-agent` 未覆盖**（MFA PID 9012 / Agent PID 27396 运行中，DLL `EBUSY`），已用 `p81-agent.bak-20261206-2100` 完整恢复。关闭 MFA 后把 `artifacts/a8-v31-agent/` 复制进 `p81-agent/`；**完成前不要重启 MFA**，避免「新资源 + 旧 Agent」混跑。 |

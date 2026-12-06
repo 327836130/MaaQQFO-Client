@@ -1,7 +1,7 @@
 # A8 导航 V3：Pipeline 复用构造（现有 custom 全量复用）
 
 - 日期：2026-12-06 19:33 / 基线 `50d55092`
-- 状态：**`IMPLEMENTED_OFFLINE_VERIFIED`**（2026-12-06 20:10 已施工；C 级三项基础假设、运行时链注入与 91 项纯计算断言离线通过；**E 级真机未验、真机路线数据未填**）。施工清单、命令与完整证据见 [A8 V3 施工与 C 级离线证据](../validation/A8_V3_C_LEVEL_EVIDENCE.md)，实现边界见本文 §8。定案时状态为 `DESIGN_FROZEN`（19:33）。
+- 状态：**`IMPLEMENTED_OFFLINE_VERIFIED`**（2026-12-06 20:10 施工；21:00 追加 **V3.1 运行时重规划修正**，见本文 §9）。C 级四项基础假设、运行时链注入、**链中间重规划注入**与 110 项纯计算断言离线通过；首组真机地图数据（龙城 → 龙城南郊）已填入 `navigation/maps.json`；**E 级真机未验**。施工清单、命令与完整证据见 [A8 V3 施工与 C 级离线证据](../validation/A8_V3_C_LEVEL_EVIDENCE.md)，实现边界见本文 §8。定案时状态为 `DESIGN_FROZEN`（19:33）。
 - 依据：项目负责人 19:33 指令「整体的方案，我希望你多复用我们现有的各个 custom，也就是 pipeline 的方式来构造，这中间的各种逻辑，你都设计好」。
 - 与 V2 的关系：**业务定案全部沿用**（跨图 BFS、循环路线、容差 100、步长降级、不做清单、失败码、状态边界，见 [V2 定案](A8_NAVIGATION_DESIGN_V2.md) §4–§8），**只更换「循环体怎么落地」**：V2 的 C# 动作内循环改为「一次性规划动作 + Maa Pipeline 展开的有界节点链」。V2 §2 的调用落点论证与 §3 的 C# 骨架由本文取代。
 - 前置：A04 已由项目负责人实测确认（`LIVE_TEST_PASS`），见 [A04 实机验收记录](../validation/A04_MOVETO_LIVE_ACCEPTANCE.md) §5；A04 是已闭合的可用原子能力，本文直接复用，不再与未验证项并列。
@@ -150,7 +150,7 @@ BFS 跳序列由规划动作从 `maps.json` 算出并展开；`resource_key + fl
 | ③ 长链中途停止干净 | 预置 300 节点长链 PASS：停止后无后续节点执行。**动态注入链的中途停止未单独实测** |
 
 - E 级真机验收仍由项目负责人执行：1000 步长、500/250 降级、容差 100 切弯、跨图落地、循环路线、长链停止。离线结果一律不标 live PASS。
-- `maps.json` / `routes.json` 目前是 schema 模板，真实地图/路线数据待 P7.8 专项；填写前不会盲投放。
+- `maps.json` 已填首组真机数据（龙城 → 龙城南郊，出口 (5500,7000)；2026-12-06 21:00，见 §9）；`routes.json` 仍为空模板，循环路线真实 waypoints 未填，填入前 `route_id` 模式返回 `navigation_route_not_found`。
 - A04 已用户实测确认，直接复用，不作为待办或对比项。
 
 ## 8. 施工偏离与实现边界（相对本文定案）
@@ -162,3 +162,27 @@ BFS 跳序列由规划动作从 `maps.json` 算出并展开；`resource_key + fl
 5. **`return_to_start`**：实现为「最后一圈结束后补一段回到首点」，圈间衔接统一由末点规划到下一圈首点；无自引用 `next`、无环。
 6. **配置来源**：1000/100/500/250、超时、`max_waypoints` / `max_nodes` / `path_budget` 全在 `navigation/maps.json` 的 `settings`，GUI 不暴露；`navigation_dir` 是仅供离线测试的隐藏参数。
 7. **原型节点**：`navigate.json` 的 `Nav_Proto_*` 带哨兵坐标（`x/y=-1000000, tolerance=0`），避免 R06 空 target 恒 matched 的假到达；生成链使用动态实例节点，不引用原型。
+
+## 9. V3.1 运行时重规划修正（2026-12-06 21:00，已施工）
+
+触发：项目负责人给出首组真机数据「龙城 (5500,7000) → 龙城南郊 (8884,2712)，角色起点任意」，并指出三点：「跨图后的坐标读人物坐标不就好了，落点不固定」、「checkmap 能读到名称」、「如果切图了，就从切图开始啊，就非得走到地点吗」。这三条推翻了 V3 静态全展开在跨图场景的核心假设，以下是修正后的实现。
+
+### 9.1 三条修正
+
+| 原设计 | V3.1 |
+|---|---|
+| `edges[].entry_point` 必填，切图后 R06 判固定落点，并作为末图段几何起点 | **删除 `entry_point`**。切图成功后由链上的 `Nav_Replan`（`QQFO_NavigatePlan` 的 `replan:true` 模式）**运行时 Sense 读人物世界坐标 + 地图名**，从真实落点生成末图段。规划动作仍不投放、不判到达、不循环等待。 |
+| R05 只发 `resource_key`；新图必须先补资源键 | `QQFO_CheckMap` 本就支持 `map_name` 且返回 `Name`。配置里 `resource_key` 改为可选：已验证的龙城用 `qw0007`，未验证的龙城南郊按 `map_name` 判图；`ResolveStart` 也按 `resourceKey` **或** `Name` 匹配地图键。 |
+| 出口段必须 R06 判到达 (5500,7000) 才进切图段；若中途已切图会误判停滞并在新图重投旧坐标 | **切图事件本身就是出口段的成功判据**。每个出口 waypoint 的 `next` 候选首位插入 `Nav_Lxxx_SwitchProbe`（R05 判目标图名，600ms 短探测），图已变就直接进 `Nav_Replan`；没变才走下一 waypoint / 500·250 降级。走完所有切点仍未切图时，由 `Nav_Lxxx_WaitMap`（R05，`map_transition_timeout_ms=15000`）收尾，超时走 `Nav_Fail_map_transition_timeout`。 |
+
+### 9.2 新增的 C 级语义结论
+
+- **C4（新）**：任务**入口节点自身**识别失败会直接让任务失败（status=4000），**不会**尝试它自己的 `next`；只有 `next` **候选列表里**的节点识别失败才跳到下一候选。因此「切图短路」「降级档」必须挂在候选列表里，不能指望当前节点自己回退。此前登记的「深层 `next` 回退语义未实测」部分闭合。
+- **链中间 Override（新）**：`Nav_Replan` 本身是 `next` 候选节点，在它的 Custom Action 回调里调 `OverridePipeline + OverrideNext` **实测生效** —— 生成 16 节点、Agent 侧 21 次 R15 回调、失败正确传播。V3 不再要求「规划动作只能是入口」。
+
+### 9.3 边界与状态
+
+- **本期只支持一跳**：每一跳都要运行时重规划，多跳需要 per-hop replan payload，故 BFS 返回 >1 跳时直接 `navigation_multi_hop_unsupported`，不猜落点。当前真机数据只有一跳。
+- **`flags_hash` 仍未进判据**：R05 只发 `resource_key` 或 `map_name`；V2 定的 `resource_key + flags_hash` 版本键未落地。P7.8 记录「返回后同名同资源键配不同网格地址」，纯资源键判不出实例更替。
+- 链中间重规划由 Maa 原生管停止；已投放的 cave 请求不回滚。E 级真机仍归项目负责人：1000 步长、500/250 降级、容差 100 切弯、切图落地、长链停止。
+- **p83 包状态（21:00）**：`interface.json`、`pipeline/{p81,moveto,navigate}.json`、`navigation/{maps,routes}.json` 已就地覆盖；**`p81-agent` 二进制未覆盖** —— 当时 MFA（PID 9012）与 `QQFO.P81Agent`（PID 27396）正在运行，DLL 被锁（`EBUSY`），已用 `p81-agent.bak-20261206-2100` 完整恢复为覆盖前状态。关闭 MFA 后把 `artifacts/a8-v31-agent/` 内容复制进 `p81-agent/` 即可。**在此完成前不要重启 MFA**，否则会出现「新资源 + 旧 Agent」的混跑。
