@@ -1,4 +1,4 @@
-"""Exercise the C++ QQFO agent through the pinned runtime and a synthetic controller."""
+﻿"""Exercise the C++ QQFO agent through the pinned runtime and a synthetic controller."""
 import argparse
 from contextlib import ExitStack, contextmanager
 import ctypes as c
@@ -88,8 +88,8 @@ def agent_session(framework, agent, runtime, scenario, p81=False, window=None, c
                     assert statuses == ['fixture_completed'] * 116 + ['fixture_timeout', 'fixture_cancelled', 'fixture_completed'], statuses
                     assert [item['data']['verifiedResult'] for item in fixture_results] == [42] * 116 + [None, None, 42]
                     assert len({item['data']['requestId'] for item in fixture_results}) == 119
-                    assert move_results == [{'success': False, 'status': 'executor_unavailable', 'data': None}], move_results
-                    print('PASS QQFO_MoveTo unavailable: Maa dispatch reached the Agent and returned failure')
+                    assert move_results == [{'success': False, 'status': 'unbound', 'data': None}], move_results
+                    print('PASS QQFO_MoveTo dispatch: Maa reached the Agent and got an explicit unbound rejection')
             except subprocess.TimeoutExpired:
                 host.kill()
                 host.wait()
@@ -227,8 +227,8 @@ def p81_smoke(runtime, agent):
         'ControllerInfo': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Controller', 'pre_delay': 0, 'post_delay': 0},
         'Measure': {'recognition': 'Custom', 'custom_recognition': 'QQFO_P81Timing', 'pre_delay': 0, 'post_delay': 0},
         'UnboundFallback': {'pre_delay': 0, 'post_delay': 0},
-        'MoveExecutorUnavailable': {'action': 'Custom', 'custom_action': 'QQFO_MoveTo',
-                                    'pre_delay': 0, 'post_delay': 0},
+        'MoveToUnbound': {'action': 'Custom', 'custom_action': 'QQFO_MoveTo',
+                          'pre_delay': 0, 'post_delay': 0},
         'FixtureTimeout': {'action': 'Custom', 'custom_action': 'QQFO_P831VerifyActionFixture',
                            'custom_action_param': {'delay_ms': 100, 'timeout_ms': 20}, 'pre_delay': 0},
         'FixtureStop': {'action': 'Custom', 'custom_action': 'QQFO_P831VerifyActionFixture',
@@ -241,13 +241,13 @@ def p81_smoke(runtime, agent):
     pipeline = Path('bundle/pipeline')
     pipeline.mkdir(parents=True)
     (pipeline / 'p81.json').write_text(json.dumps(graph), encoding='utf-8')
-    shutil.copyfile(resources.with_name('p612.json'), pipeline / 'p612.json')
+    shutil.copyfile(resources.with_name('moveto.json'), pipeline / 'moveto.json')
     with os.add_dll_directory(str(runtime)):
         framework = c.CDLL(str(runtime / 'MaaFramework.dll'))
         with agent_session(framework, agent, runtime, '', p81=True) as (run, stop):
             run(b'Start', b'Probe', {'success': True, 'status': 'echo', 'data': 73})
             run(b'ControllerInfo', b'ControllerInfo')
-            run(b'MoveExecutorUnavailable', None, expected_status=4000)
+            run(b'MoveToUnbound', None, expected_status=4000)
             run(b'Test_R01_FindClients', b'Test_R01_FindClients')
             run(b'Test_R02_FindCharacters', b'Test_R02_FindCharacters')
             run(b'Test_A03_UnbindCharacter', b'Test_A03_UnbindCharacter')

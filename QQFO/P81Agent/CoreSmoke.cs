@@ -200,6 +200,7 @@ internal static class CoreSmoke
     private sealed class Reader(Dictionary<int, Character> roles, Action close) : ICharacterReader
     {
         public string Module => "fixture";
+        public uint ModuleBase => 0x00400000;
         public Character Sample(ClientIdentity identity) => roles[identity.Pid];
         public void Dispose() => close();
     }

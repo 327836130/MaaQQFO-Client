@@ -1,3 +1,4 @@
+﻿using System;
 using System.ComponentModel;
 
 namespace QQFO.P81;
@@ -26,6 +27,7 @@ internal sealed class AbilitySession(Func<List<ClientIdentity>> discover, Func<C
     private GameSession? _binding;
     private readonly Dictionary<ActionLifetime, GameSession> _retiring = new();
     private bool _disposed;
+    private QQFO_MoveTo? _moveTo;
     private long _roleGeneration, _sceneGeneration;
     private readonly System.Threading.Timer? _watch;
     internal CharacterLease? Leases { get; init; }
@@ -152,9 +154,17 @@ internal sealed class AbilitySession(Func<List<ClientIdentity>> discover, Func<C
                     if (lease is null) return new(false, "character_occupied", new { configuration = acquired.Owner?.InstanceName });
                 }
                 Release();
+                uint moduleBase = reader.ModuleBase;
                 _binding = new(id, fresh, controller.Value, reader, ++_roleGeneration, ++_sceneGeneration, lease);
                 reader = null;
                 lease = null;
+                // cave 是绑定的附属能力；stub / 无真实客户端时安装会失败，
+                // Install 已完整回滚，此时不推翻只读绑定，MoveTo 保持 move_not_ready。
+                var moveTo = new QQFO_MoveTo();
+                if (!moveTo.Install(new IntPtr(controller.Value), moduleBase, fresh.Client.Started, out string installWhy))
+                    Console.Error.WriteLine($"MoveTo install declined: {installWhy}");
+                else
+                    _moveTo = moveTo;
                 return Describe(_binding, "bound");
             }
             catch (Win32Exception e) { return new(false, $"access_error_{e.NativeErrorCode}"); }
@@ -233,8 +243,9 @@ internal sealed class AbilitySession(Func<List<ClientIdentity>> discover, Func<C
                 invalidated = binding.Actions.Invalidated;
                 if (--binding.Actions.Count == 0 && _retiring.Remove(binding.Actions, out var retired))
                 {
-                    try { retired.Lease?.Dispose(); }
-                    finally { Monitor.PulseAll(_gate); }
+                    if (CloseMoveTo()) retired.Lease?.Dispose();
+                    else _retiring[retired.Actions] = retired;
+                    Monitor.PulseAll(_gate);
                 }
             }
         }
@@ -310,12 +321,40 @@ internal sealed class AbilitySession(Func<List<ClientIdentity>> discover, Func<C
         if (_binding is not { } binding) return;
         _binding = null;
         binding.Actions.Invalidated = true;
-        if (binding.Actions.Count != 0) _retiring.Add(binding.Actions, binding);
+        if (binding.Actions.Count != 0) _retiring[binding.Actions] = binding;
         try { binding.Reader.Dispose(); }
         finally
         {
-            if (binding.Actions.Count == 0) binding.Lease?.Dispose();
+            if (binding.Actions.Count == 0)
+            {
+                if (CloseMoveTo()) binding.Lease?.Dispose();
+                else _retiring[binding.Actions] = binding;   // 卸载未成功：保留 lease，宁可占着也不许双装
+            }
         }
+    }
+
+    private bool CloseMoveTo()
+    {
+        if (_moveTo is null) return true;
+        if (_moveTo.TryClose(out string reason)) { _moveTo = null; return true; }
+        Console.Error.WriteLine($"MoveTo close deferred: {reason}");
+        return false;
+    }
+
+    /// <summary>每次动作新建轻量 executor，HWND 取本次 Controller；重量级 QQFO_MoveTo 按绑定会话复用。</summary>
+    internal AbilityResult Submit(long? controller, string? parameter, Func<bool> stopping)
+    {
+        if (_moveTo is null || _binding is null || controller is null or 0)
+            return new(false, "move_not_ready");
+        var executor = new P611MoveExecutor(controller, (request, stop) =>
+        {
+            if (stop()) return new global::P611MoveResult
+            {
+                Status = global::P611MoveStatus.Cancelled, Message = "动作已停止"
+            };
+            return _moveTo.Submit(new IntPtr(controller.Value), request.Coordinates.X, request.Coordinates.Y);
+        });
+        return MoveAction.Run(executor, parameter, stopping);
     }
 
     // Called by the Agent host after disposal, from outside an action callback.

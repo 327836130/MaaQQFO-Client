@@ -1,8 +1,0 @@
-{
-  "mode": "relative",
-  "coordinate_space": "world",
-  "x": 120,
-  "y": 0,
-  "tolerance": 0,
-  "timeout_ms": 3000
-}

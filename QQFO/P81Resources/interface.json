@@ -2,21 +2,13 @@
   "interface_version": 2,
   "name": "MaaQQFO P6.12 自有窗口测试",
   "version": "0.3.2",
-  "description": "本资源包含既有识别及自有窗口任务。正式 MoveTo 尚未启用，当前没有可配置的正式移动参数。",
+  "description": "本资源包含既有识别任务与正式 QQFO_MoveTo；到达复核由 QQFO_CheckPosition 节点配置。",
   "controller": [
     {
       "name": "QQ幻想 Windows 窗口",
       "type": "Win32",
       "win32": {
         "window_regex": ".*(QQ幻想|QQ Fantasy|MaaQQFO P8\\.1 测试窗口).*",
-        "screencap": "GDI"
-      }
-    },
-    {
-      "name": "MoveToFixture 自有窗口",
-      "type": "Win32",
-      "win32": {
-        "window_regex": "^MaaQQFO MoveToFixture x86$",
         "screencap": "GDI"
       }
     }
@@ -61,10 +53,19 @@
     {"name": "R16 对话状态", "entry": "Test_R16_CheckDialogue", "option": ["R16_filter"]},
     {"name": "R17 任务缓存诊断", "entry": "Test_R17_FindDialogueOption", "option": ["R17_filter"]},
     {"name": "P8.3.1 自有进程 Action 测试", "entry": "Test_P831_ActionFixture"},
-    {"name": "自有窗口 相对移动 X+120", "entry": "Test_P612_MoveRelative"},
-    {"name": "自有窗口 绝对移动到 240,180", "entry": "Test_P612_MoveAbsolute"}
+    {"name": "A04 前往指定坐标", "entry": "Test_A04_MoveTo", "option": ["A04_target"]}
   ],
   "option": {
+    "A04_target": {
+      "type": "input",
+      "inputs": [
+        {"name": "x", "label": "目标世界 X", "default": " ", "pipeline_type": "string"},
+        {"name": "y", "label": "目标世界 Y", "default": " ", "pipeline_type": "string"}
+      ],
+      "pipeline_override": {
+        "Test_A04_MoveTo": {"custom_action_param": {"x": "{x}", "y": "{y}"}}
+      }
+    },
     "character_keyword": {
       "type": "input",
       "inputs": [

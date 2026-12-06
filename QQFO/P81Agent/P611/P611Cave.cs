@@ -154,21 +154,16 @@ public sealed class CtCaveLayout
     public int Role { get; init; }
     public int PointX { get; init; }
     public int PointY { get; init; }
-    public int ThreadId { get; init; }
-    public int Return { get; init; }
-    public int Count { get; init; }
-    public int Tick { get; init; }
 
     /// <summary>代码段结束、align 10 之后的数据区起点。</summary>
     public int DataOffset { get; init; }
 
-    public int DataSize => Tick + 4 - DataOffset;
+    public int DataSize => PointY + 4 - DataOffset;
 
     /// <summary>所有字段偏移，用于 Iced 反汇编时核对 disp32 是否指回数据区。</summary>
     public IEnumerable<int> AllFieldOffsets() => new[]
     {
-        State, DeltaX, DeltaY, Role, PointX, PointY,
-        ThreadId, Return, Count, Tick
+        State, DeltaX, DeltaY, Role, PointX, PointY
     };
 }
 
@@ -348,9 +343,6 @@ public static class CtCaveBuilder
         e.Db(0x9C);                                  // pushfd
         e.Db(0x60);                                  // pushad
 
-        // ---- 每次命中都计数（P6.12-C 的「Cave 空闲计数」） -----------------
-        e.Db(0xF0, 0xFF, 0x05); e.Abs32("Data", 0x24); // lock inc dword ptr [P611_Tick]
-
         // ---- cmp esi,[P611_Role] / jne P611_Original -----------------------
         e.Db(0x3B, 0x35); e.Abs32("Data", 0x0C);    // cmp esi,[P611_Role]
         e.Db(0x0F, 0x85); e.Rel32("Original");      // jne P611_Original
@@ -360,10 +352,6 @@ public static class CtCaveBuilder
         e.Db(0xBA, 0x02, 0x00, 0x00, 0x00);         // mov edx,2   （新值 RUNNING）
         e.Db(0xF0, 0x0F, 0xB1, 0x15); e.Abs32("Data", 0x00); // lock cmpxchg [P611_State],edx
         e.Db(0x0F, 0x85); e.Rel32("Original");      // jne P611_Original
-
-        // ---- Save thread ID：32 位 TEB 的 fs:[24] = ClientId.UniqueThread ---
-        e.Db(0x64, 0xA1, 0x24, 0x00, 0x00, 0x00);  // mov eax,fs:[24]
-        e.Db(0xA3); e.Abs32("Data", 0x18);          // mov [P611_ThreadID],eax
 
         // 坐标协议由会话规格决定；原 Relative 分支保持 P6.11 字节不变。
         if (spec.CoordinateMode == CtCoordinateMode.Relative)
@@ -394,17 +382,12 @@ public static class CtCaveBuilder
         e.Db(0x83, 0xE4, 0xF0);                     // and esp,FFFFFFF0
         e.Db(0x0F, 0xAE, 0x04, 0x24);               // fxsave [esp]
 
-        // ---- 原生调用次数（P6.12-C 的「原生函数调用次数」） ----------------
-        e.Db(0xF0, 0xFF, 0x05); e.Abs32("Data", 0x20); // lock inc dword ptr [P611_Count]
-
         // ---- Native thiscall：ecx=this，3 个参数，callee 清栈 ---------------
         e.Db(0x8B, 0xCE);                           // mov ecx,esi
         e.Db(0x6A, 0x00);                           // push 0
         e.Db(0x68); e.Abs32("Data", 0x10);          // push P611_Point（立即数 = 数据区 VA）
         e.Db(0x6A, 0x00);                           // push 0
         e.Db(0xE8); e.Rel32(nativeVa);              // call qqfo.exe+A0F4B
-
-        e.Db(0xA3); e.Abs32("Data", 0x1C);          // mov [P611_Return],eax
 
         e.Db(0x0F, 0xAE, 0x0C, 0x24);               // fxrstor [esp]
         e.Db(0x8B, 0xE5);                           // mov esp,ebp
@@ -433,11 +416,7 @@ public static class CtCaveBuilder
             DeltaY = e.Dd(unchecked((uint)spec.DefaultDeltaY)),
             Role = e.Dd(roleValue),
             PointX = e.Dd(0),
-            PointY = e.Dd(0),
-            ThreadId = e.Dd(0),
-            Return = e.Dd(0),
-            Count = e.Dd(0),
-            Tick = e.Dd(0)
+            PointY = e.Dd(0)
         };
 
         byte[] code = e.Link(caveVa);
@@ -575,9 +554,9 @@ public static class CtCaveVerifier
         v.Check("代码段里没有无条件 jmp 回程跳板",
             !all.Any(i => i.FlowControl == FlowControl.UnconditionalBranch));
 
-        // lock 前缀：CT 表有 3 处 lock（Tick / cmpxchg / Count）
-        v.Check("存在 3 条带 lock 前缀的指令",
-            all.Count(i => i.HasLockPrefix) == 3);
+        // 精简后只保留 cmpxchg 一处 lock（Tick / Count 已删）
+        v.Check("存在 1 条带 lock 前缀的指令",
+            all.Count(i => i.HasLockPrefix) == 1);
 
         // 相对跳转目标
         var calls = all.Where(i => i.FlowControl == FlowControl.Call).ToList();
@@ -608,12 +587,6 @@ public static class CtCaveVerifier
         v.Check("所有 cave 内的 disp32 绝对地址都落在已声明的数据区字段上",
             absRefs.All(i => fieldVas.Contains(i.MemoryDisplacement64)));
 
-        // CT 表这行单独验：32 位 TEB 的 ClientId.UniqueThread 在 fs:[24]。
-        var tebRead = all.FirstOrDefault(i =>
-            i.MemorySegment == Register.FS && i.MemoryDisplacement64 == 0x24);
-        v.Check("mov eax,fs:[24] 读取线程 ID（TEB，非 CE 符号）",
-            !tebRead.IsInvalid);
-
         // push imm32 / mov moffs32 这类立即数地址也必须在数据区内
         uint pointVa = image.CaveVa + (uint)image.Layout.PointX;
         var pushImm = all.FirstOrDefault(i => i.IsStackInstruction &&
@@ -635,9 +608,9 @@ public static class CtCaveVerifier
 
         // 数据区布局
         v.Check("数据区 16 字节对齐", dataOffset % 0x10 == 0);
-        v.Check("数据区共 10 个字段 / 40 字节",
-            image.Layout.DataSize == 40 &&
-            image.Layout.AllFieldOffsets().Distinct().Count() == 10);
+        v.Check("数据区共 6 个字段 / 24 字节",
+            image.Layout.DataSize == 24 &&
+            image.Layout.AllFieldOffsets().Distinct().Count() == 6);
 
         // 跳板
         byte[] t = image.Trampoline;
@@ -703,10 +676,6 @@ public sealed class CtCaveData
     public uint Role => unchecked((uint)Read(_image.Layout.Role));
     public int PointX => Read(_image.Layout.PointX);
     public int PointY => Read(_image.Layout.PointY);
-    public int ThreadId => Read(_image.Layout.ThreadId);
-    public int ReturnValue => Read(_image.Layout.Return);
-    public int Count => Read(_image.Layout.Count);
-    public int Tick => Read(_image.Layout.Tick);
 
     /// <summary>
     /// 真机入口：Role 用 Enable 时现场解析出的对象指针（已写进 cave 数据区），
@@ -760,8 +729,8 @@ public sealed class CtCaveData
 
 /// <summary>
 /// 等价 CE 的 registersymbol / unregistersymbol。
-/// CT 表注册 9 个符号（P611_Memory 与 P611_Original 不注册）；
-/// [DISABLE] 里 9 行 unregistersymbol 就是这里的 UnregisterAll()。
+/// 精简后注册 6 个符号（P611_Memory 与 P611_Original 不注册）；
+/// [DISABLE] 里 6 行 unregistersymbol 就是这里的 UnregisterAll()。
 /// </summary>
 public sealed class CtSymbolTable
 {
@@ -952,14 +921,26 @@ public sealed class CtCaveSession : IDisposable
         return true;
     }
 
-    /// <summary>已知模块基址时直接指定（例如外部已经算好 / 重连后复用同一基址）。</summary>
+    /// <summary>
+    /// 基址由上层绑定会话解析并注入（CharacterReader.ModuleBase），cave 层不再自行枚举模块。
+    /// 失败时完整回滚，绝不留下半装状态；x86 目标显式按 32 位读取。
+    /// </summary>
     public bool Attach(int pid, uint moduleBase, out string reason)
     {
-        _opened = _mem.OpenProcess(pid, out reason);
+        if (_opened) { reason = "当前会话已 Attach"; return false; }
+        if (moduleBase == 0) { reason = "上层未给出有效模块基址"; return false; }
+        if (!_mem.OpenProcess(pid, out reason))
+        {
+            reason = $"OpenProcess 失败（{reason}）。检查：两边是否同一用户、完整性级别是否匹配、目标是否有保护驱动";
+            return false;
+        }
+        _opened = true;
+        _mem.mProc.Is64Bit = false;
         ProcessId = pid;
         ModuleBase = moduleBase;
-        BaseSource = "调用方显式指定";
-        return _opened;
+        BaseSource = "上层绑定会话";
+        reason = "ok";
+        return true;
     }
 
     private static uint U32(byte[] data, int off) =>
@@ -1130,7 +1111,7 @@ public sealed class CtCaveSession : IDisposable
             $"在 0x{near:X8} 附近找不到可放 cave 的空闲区（±0x{maxDistance:X}）");
     }
 
-    /// <summary>[ENABLE] 里 9 行 registersymbol。</summary>
+    /// <summary>[ENABLE] 里 6 行 registersymbol。</summary>
     private void RegisterSymbols(CtCaveImage image)
     {
         CtCaveLayout l = image.Layout;
@@ -1142,10 +1123,6 @@ public sealed class CtCaveSession : IDisposable
         Reg("P611_DeltaY", l.DeltaY);
         Reg("P611_Role", l.Role);
         Reg("P611_Point", l.PointX);
-        Reg("P611_ThreadID", l.ThreadId);
-        Reg("P611_Return", l.Return);
-        Reg("P611_Count", l.Count);
-        Reg("P611_Tick", l.Tick);
     }
 
     private void Flush(uint va, int length)
@@ -1426,13 +1403,9 @@ public static class P611CaveDemo
                 data.State == P611State.Pending);
 
             // 模拟 cave 执行后的收尾（本机 x64 不执行 32 位代码，只验数据通路）
-            WriteRaw(session, caveVa + (uint)installed.Layout.ThreadId,
-                BitConverter.GetBytes(Environment.CurrentManagedThreadId));
             WriteRaw(session, caveVa + (uint)installed.Layout.State,
                 BitConverter.GetBytes((int)P611State.Done));
-            Check("线程 ID / Done 状态可经 Memory.dll 读回",
-                data.ThreadId == Environment.CurrentManagedThreadId &&
-                data.State == P611State.Done);
+            Check("Done 状态可经 Memory.dll 读回", data.State == P611State.Done);
 
             // [DISABLE]
             Check("Disable 成功", session.Disable());

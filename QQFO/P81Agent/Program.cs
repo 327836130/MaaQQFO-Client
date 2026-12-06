@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -29,35 +29,15 @@ internal static class Program
                 ActionFixture.Verify();
                 return 0;
             }
+            if (args is ["--cave-smoke"])
+            {
+                return P611CaveDemo.Run() ? 0 : 1;
+            }
             if (args is ["--action-fixture", var parameters])
             {
                 var receipt = ActionFixture.Run(parameters, () => false);
                 Console.WriteLine(JsonSerializer.Serialize(receipt, Adapter.Json));
                 return receipt.Success ? 0 : 1;
-            }
-            if (args is [("--move-fixture" or "--move-fixture-file"), var fixtureHandle, var move] &&
-                long.TryParse(fixtureHandle, out var fixtureWindow))
-            {
-                using var cancel = new CancellationTokenSource();
-                ConsoleCancelEventHandler onCancel = (_, e) => { e.Cancel = true; cancel.Cancel(); };
-                Console.CancelKeyPress += onCancel;
-                try
-                {
-                    AbilityResult receipt;
-                    try
-                    {
-                        var json = args[0] == "--move-fixture-file" ? File.ReadAllText(move) : move;
-                        receipt = MoveAction.Run(new OwnedFixtureExecutor(fixtureWindow), json, () => cancel.IsCancellationRequested);
-                    }
-                    catch (Exception error) when (args[0] == "--move-fixture-file" &&
-                        error is (IOException or UnauthorizedAccessException))
-                    {
-                        receipt = new(false, "fixture_config_unreadable");
-                    }
-                    Console.WriteLine(JsonSerializer.Serialize(receipt, Adapter.Json));
-                    return receipt.Success ? 0 : 1;
-                }
-                finally { Console.CancelKeyPress -= onCancel; }
             }
             if (args is ["--lease-fixture", var directory, var owner])
             {
@@ -93,7 +73,7 @@ internal static class Program
             var server = MaaAgentServer.Current.WithIdentifier(identifier);
             foreach (var name in new[] { "QQFO_FindClients", "QQFO_FindCharacters", "QQFO_CheckBinding", "QQFO_GameReady", "QQFO_P81Probe", "QQFO_P81Timing", "QQFO_P81Controller" }.Concat(CharacterReader.PerceptionNames))
                 server.Register(name, new Recognition(session));
-            foreach (var name in new[] { "QQFO_SelectCharacter", "QQFO_BindCharacter", "QQFO_UnbindCharacter", "QQFO_P81ProbeAction", ActionFixture.Name, MoveAction.FixtureName, "QQFO_MoveTo" })
+            foreach (var name in new[] { "QQFO_SelectCharacter", "QQFO_BindCharacter", "QQFO_UnbindCharacter", "QQFO_P81ProbeAction", ActionFixture.Name, "QQFO_MoveTo" })
                 server.Register(name, new AgentAction(session));
             server.StartUp();
             Console.WriteLine("P81_READY");
@@ -168,12 +148,12 @@ internal static class Adapter
             ? new(true, "echo", nonce.Clone()) : new(false, "nonce_required");
     }
 
-    internal static string Report(string ability, AbilityResult result)
+    internal static string Report(string ability, AbilityResult result, string? scope = null)
     {
         var json = JsonSerializer.Serialize(result, Json);
         Console.WriteLine($"{ability} {json}");
         if (!ability.StartsWith("QQFO_P81", StringComparison.Ordinal))
-            Console.WriteLine($"info: {ability.Replace("QQFO_", "", StringComparison.Ordinal)}：{Feedback.Describe(result)}");
+            Console.WriteLine($"info: {scope}{ability.Replace("QQFO_", "", StringComparison.Ordinal)}：{Feedback.Describe(result)}");
         return json;
     }
 
@@ -285,6 +265,7 @@ internal sealed class AgentAction(AbilitySession session) : IMaaCustomAction
         try
         {
             var keyword = args.ActionName == "QQFO_SelectCharacter" ? Adapter.Keyword(args.ActionParam) : "";
+            var actionParam = args.ActionParam;
             var result = args.ActionName switch
             {
                 "QQFO_SelectCharacter" => session.Select(characters => CharacterPicker.Select(characters, () => session.Choices(keyword),
@@ -293,12 +274,16 @@ internal sealed class AgentAction(AbilitySession session) : IMaaCustomAction
                 "QQFO_UnbindCharacter" => session.Unbind(),
                 "QQFO_P81ProbeAction" => Adapter.Probe(args.ActionParam),
                 ActionFixture.Name => ActionFixture.Run(args.ActionParam, () => MaaCallbackAccess.Stopping(context)),
-                MoveAction.FixtureName => MoveAction.Run(new OwnedFixtureExecutor(Adapter.ControllerWindow(context)),
-                    args.ActionParam, () => MaaCallbackAccess.Stopping(context)),
-                "QQFO_MoveTo" => new(false, "executor_unavailable"),
+                "QQFO_MoveTo" => session.RunAction(Adapter.ControllerWindow(context), false,
+                    () => MaaCallbackAccess.Stopping(context),
+                    ctx => session.Submit(ctx.ControllerHwnd, actionParam,
+                        () => MaaCallbackAccess.Stopping(context))),
                 _ => new AbilityResult(false, "unknown_ability")
             };
-            Adapter.Report(args.ActionName, result);
+            string? scope = args.ActionName == "QQFO_MoveTo"
+                ? $"[instance={session.InstanceId} hwnd={Adapter.ControllerWindow(context)}] "
+                : null;
+            Adapter.Report(args.ActionName, result, scope);
             return result.Success;
         }
         catch (Exception e) { Console.Error.WriteLine(e); Console.WriteLine($"info: {args.ActionName}：执行失败（{e.GetType().Name}）"); return false; }

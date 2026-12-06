@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace QQFO.P81;
 
@@ -47,14 +47,13 @@ internal static class Feedback
             "action_cleanup_failed" => "动作资源释放失败，请查看 Agent 日志",
             "action_session_invalidated" => "动作期间角色绑定已失效",
             "character_action_draining" => "上一个会话的动作仍在退出",
-            "executor_unavailable" => "当前版本尚未启用正式 MoveTo，移动请求未提交",
-            "invalid_parameter" => "任务参数无效，请核对必填项、类型与允许范围",
-            "move_arrival_unconfirmed" => "移动调用已返回，尚未确认到达",
+            "invalid_parameter" => "任务参数无效，请核对必填项与类型",
+            "move_submitted" => "移动坐标已投放；到达由 QQFO_CheckPosition 复核",
             "move_not_ready" => "移动条件尚未满足",
             "move_busy" => "已有移动请求正在处理",
-            "move_timeout" => "等待移动结果超时",
             "move_cancelled" => "移动任务已取消",
             "move_failed" => "移动请求失败，请查看动作日志",
+            "move_install_failed" => "cave 安装失败，绑定已拒绝；请核对客户端与安装现场",
             "fixture_timeout" => "自有进程测试超时",
             "fixture_cancelled" => "自有进程测试已取消",
             "matched" or "queried" or "target_found" or "discovered" or "scanned" => "查询完成",

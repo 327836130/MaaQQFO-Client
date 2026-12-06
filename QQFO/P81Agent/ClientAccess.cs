@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+﻿using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -106,6 +106,7 @@ internal sealed class ReadOnlyMemory : IDisposable
 internal interface ICharacterReader : IDisposable
 {
     string Module { get; }
+    uint ModuleBase { get; }
     Character Sample(ClientIdentity identity);
 }
 
@@ -117,6 +118,7 @@ internal sealed partial class CharacterReader : ICharacterReader
     private readonly ReadOnlyMemory _memory;
     private readonly ulong _base;
     public string Module { get; }
+    public uint ModuleBase => unchecked((uint)_base);
 
     internal CharacterReader(ReadOnlyMemory memory, ulong moduleBase)
     {

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 
 namespace QQFO.P81;
 
@@ -43,28 +43,15 @@ internal sealed class P611MoveExecutor(
     {
         var (status, outcome) = result.Status switch
         {
-            global::P611MoveStatus.Arrived => ("move_arrived", MoveOutcome.Completed),
-            global::P611MoveStatus.AlreadyAtTarget => ("move_already_at_target", MoveOutcome.Completed),
-            global::P611MoveStatus.NativeReturned => ("move_arrival_unconfirmed", MoveOutcome.Failed),
             global::P611MoveStatus.Cancelled => ("move_cancelled", MoveOutcome.Cancelled),
-            global::P611MoveStatus.Timeout => ("move_timeout", MoveOutcome.TimedOut),
             global::P611MoveStatus.Busy => ("move_busy", MoveOutcome.Rejected),
             global::P611MoveStatus.NotReady => ("move_not_ready", MoveOutcome.Rejected),
             global::P611MoveStatus.InvalidArgument => ("invalid_parameter", MoveOutcome.Rejected),
+            global::P611MoveStatus.Submitted => ("move_submitted", MoveOutcome.Completed),
             _ => ("move_failed", MoveOutcome.Failed)
         };
 
-        var phase = MovePhase.Validated;
-        if (result.RequestMayHaveBeenPosted)
-        {
-            phase = result.LastState switch
-            {
-                global::P611State.Pending => MovePhase.Pending,
-                global::P611State.Running => MovePhase.Executing,
-                _ => MovePhase.Submitted
-            };
-        }
-        if (result.NativeReturned) phase = MovePhase.Returned;
+        var phase = result.RequestMayHaveBeenPosted ? MovePhase.Submitted : MovePhase.Validated;
 
         MovePoint? start = Point(result.StartX, result.StartY);
         MovePoint? target = Point(result.TargetX, result.TargetY);

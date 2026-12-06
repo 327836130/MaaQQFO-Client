@@ -1,8 +1,0 @@
-{
-  "mode": "absolute",
-  "coordinate_space": "world",
-  "x": 240,
-  "y": 180,
-  "tolerance": 0,
-  "timeout_ms": 3000
-}
